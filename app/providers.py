@@ -7,6 +7,9 @@ from difflib import SequenceMatcher
 import httpx
 
 from .data import EVENTS, OFFERS
+from .http import TTLCache, get_json
+
+search_cache = TTLCache(ttl_seconds=float(os.getenv("SEARCH_CACHE_SECONDS", "300")))
 
 
 @dataclass
@@ -45,19 +48,28 @@ class TicketmasterProvider:
     name = "Ticketmaster"
     base_url = "https://app.ticketmaster.com/discovery/v2"
 
-    def __init__(self) -> None:
+    def __init__(self, transport: httpx.AsyncBaseTransport | None = None) -> None:
         self.api_key = os.getenv("TICKETMASTER_API_KEY")
+        self.transport = transport
 
     async def search(self, query: str, city: str | None = None) -> list[dict]:
         if not self.api_key:
             return []
+        key = (self.name, query.casefold().strip(), (city or "").casefold().strip())
+        cached = search_cache.get(key)
+        if cached is not None:
+            return cached
         params = {"apikey": self.api_key, "keyword": query, "size": 20}
         if city:
             params["city"] = city
-        async with httpx.AsyncClient(timeout=12) as client:
-            response = await client.get(f"{self.base_url}/events.json", params=params)
-            response.raise_for_status()
-        events = response.json().get("_embedded", {}).get("events", [])
+        payload = await get_json(self.name, f"{self.base_url}/events.json", params, transport=self.transport)
+        results = self._parse(payload)
+        search_cache.set(key, results)
+        return results
+
+    @staticmethod
+    def _parse(payload: dict) -> list[dict]:
+        events = payload.get("_embedded", {}).get("events", [])
         return [{
             "slug": event["id"],
             "provider_event_id": event["id"],
@@ -80,15 +92,27 @@ class TicketmasterProvider:
 class SeatGeekProvider:
     name = "SeatGeek"
 
-    def __init__(self) -> None:
+    def __init__(self, transport: httpx.AsyncBaseTransport | None = None) -> None:
         self.client_id = os.getenv("SEATGEEK_CLIENT_ID")
+        self.transport = transport
 
-    async def search(self, query: str) -> list[dict]:
+    async def search(self, query: str, city: str | None = None) -> list[dict]:
         if not self.client_id:
             return []
-        async with httpx.AsyncClient(timeout=12) as client:
-            response = await client.get("https://api.seatgeek.com/2/events", params={"client_id": self.client_id, "q": query, "per_page": 20})
-            response.raise_for_status()
+        key = (self.name, query.casefold().strip(), (city or "").casefold().strip())
+        cached = search_cache.get(key)
+        if cached is not None:
+            return cached
+        params = {"client_id": self.client_id, "q": query, "per_page": 20}
+        if city:
+            params["venue.city"] = city
+        payload = await get_json(self.name, "https://api.seatgeek.com/2/events", params, transport=self.transport)
+        results = self._parse(payload)
+        search_cache.set(key, results)
+        return results
+
+    @staticmethod
+    def _parse(payload: dict) -> list[dict]:
         return [{
             "slug": f"sg-{event['id']}",
             "provider_event_id": str(event["id"]),
@@ -105,7 +129,7 @@ class SeatGeekProvider:
             "url": event.get("url"),
             "source": "SeatGeek",
             "price_type": "live_resale",
-        } for event in response.json().get("events", [])]
+        } for event in payload.get("events", [])]
 
 
 def provider_statuses() -> list[ProviderStatus]:

@@ -23,7 +23,7 @@ async def refresh() -> int:
     for query in searches:
         for provider in providers:
             try:
-                events = await provider.search(query, city) if isinstance(provider, TicketmasterProvider) else await provider.search(query)
+                events = await provider.search(query, city)
                 captured += save_event_snapshots(events)
             except Exception as error:
                 print(f"{provider.name}: {query}: {error}")

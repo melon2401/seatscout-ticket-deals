@@ -5,7 +5,7 @@ import logging
 import os
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, Query, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -13,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .data import EVENTS, OFFERS, PRICE_HISTORY, ZONES
 from .normalization import group_comparisons
+from .http import ProviderError
 from .providers import DemoProvider, SeatGeekProvider, TicketmasterProvider, provider_statuses
 from .storage import get_price_history, init_db, save_event_snapshots
 
@@ -63,17 +64,16 @@ async def search(q: str = Query("", max_length=120), city: str | None = None):
             sources.append({"name": provider.name, "status": "not_configured", "count": 0})
             continue
         try:
-            if isinstance(provider, TicketmasterProvider):
-                provider_results = await provider.search(q, city)
-            else:
-                provider_results = await provider.search(q)
+            provider_results = await provider.search(q, city)
             live_results.extend(provider_results)
             sources.append({"name": provider.name, "status": "live" if provider_results else "no_match", "count": len(provider_results)})
+        except ProviderError as exc:
+            # ProviderError never contains the request URL, whose query string holds credentials.
+            logger.warning("%s search failed: %s (status %s)", exc.provider, exc.reason, exc.status)
+            sources.append({"name": provider.name, "status": "error", "reason": exc.reason, "count": 0})
         except Exception as exc:
-            # httpx exceptions can include the request URL, whose query string contains
-            # provider credentials. Record only the provider and exception class.
             logger.warning("%s search failed (%s)", provider.name, type(exc).__name__)
-            sources.append({"name": provider.name, "status": "error", "count": 0})
+            sources.append({"name": provider.name, "status": "error", "reason": "unexpected", "count": 0})
     if live_results:
         save_event_snapshots(live_results)
         return {"events": live_results, "comparisons": group_comparisons(live_results), "mode": "live", "sources": sources}
@@ -95,7 +95,9 @@ async def price_history(event_key: str):
 
 @app.get("/api/events/{event_slug}")
 async def event_detail(event_slug: str):
-    event = next((item for item in EVENTS if item["slug"] == event_slug), EVENTS[0])
+    event = next((item for item in EVENTS if item["slug"] == event_slug), None)
+    if event is None:
+        raise HTTPException(status_code=404, detail="Unknown event")
     return {"event": event, "offers": OFFERS, "history": PRICE_HISTORY, "zones": ZONES}
 
 
