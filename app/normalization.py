@@ -53,6 +53,9 @@ def group_comparisons(events: list[dict]) -> list[dict]:
             "url": event.get("url"),
             "price_type": event.get("price_type"),
             "published_minimum": event.get("low"),
+            "published_maximum": event.get("high"),
+            "average": event.get("average"),
+            "listing_count": event.get("listing_count"),
             "currency": event.get("currency"),
             "fees_included": event.get("fees_included", "unknown"),
         } for event in sorted(group, key=lambda item: (item.get("low") is None, item.get("low") or 0))]
@@ -62,7 +65,13 @@ def group_comparisons(events: list[dict]) -> list[dict]:
             "city": first.get("city"),
             "venue": first.get("venue"),
             "date": first.get("date"),
+            "local_time": first.get("local_time"),
             "category": first.get("category"),
+            "genre": first.get("genre"),
+            "status": first.get("status"),
+            "image": next((event.get("image") for event in group if event.get("image")), None),
+            "seatmap": next((event.get("seatmap") for event in group if event.get("seatmap")), None),
+            "history_keys": [str(event.get("slug")).lower() for event in group if event.get("slug")],
             "sources": sources,
             "market": {
                 "lowest_published": min((event["low"] for event in priced), default=None) if same_currency else None,
