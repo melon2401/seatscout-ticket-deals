@@ -1,57 +1,180 @@
-.hero h1 em{display:inline-block}
-.data-status{font:500 11px "DM Mono";letter-spacing:.06em;color:var(--muted);margin:0 0 12px;min-height:14px}
-.live-rail{grid-template-columns:repeat(4,1fr)}
-.live-rail .event-stub{padding:0;min-height:0;display:flex;flex-direction:column;clip-path:none;border-radius:16px;overflow:hidden;background:var(--paper2)}
-.live-rail .event-stub:nth-child(2n),.live-rail .event-stub:nth-child(3n){background:var(--paper2)}
-.stub-img{height:128px;background:var(--wine) center/cover no-repeat;position:relative}
-.stub-img .status{position:absolute;left:10px;top:10px;font:500 9px "DM Mono";letter-spacing:.1em;background:var(--ink);color:var(--paper2);padding:4px 7px;border-radius:6px;text-transform:uppercase}
-.stub-img .status.onsale{background:#236342}.stub-img .status.cancelled,.stub-img .status.offsale{background:var(--wine2)}.stub-img .status.rescheduled,.stub-img .status.postponed{background:#8a6410}
-.stub-body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:6px;flex:1}
-.live-rail .event-stub h3{font-size:19px;line-height:1.08;margin:0;text-transform:none}
-.live-rail .event-stub p{margin:0;min-height:0}
-.stub-price{margin-top:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.stub-price strong{font:700 17px Fraunces;color:var(--wine)}
-.stub-price .na{font-size:12px;font-weight:700;color:var(--muted)}
-.src-chip{font:500 9px "DM Mono";letter-spacing:.06em;border:1px solid var(--ink);border-radius:999px;padding:2px 7px}
-.skeleton{height:268px;border-radius:16px;background:linear-gradient(100deg,#eadcbf 30%,#f6ecd6 50%,#eadcbf 70%);background-size:300% 100%;animation:sk 1.2s infinite}
-@keyframes sk{to{background-position:-150% 0}}
-.empty-state{grid-column:1/-1;border:2px dashed var(--wine);border-radius:18px;padding:28px;text-align:center;background:var(--paper2)}
-.empty-state strong{display:block;font:700 26px Fraunces;color:var(--wine)}
-.empty-state p{color:var(--muted);margin:8px auto 0;max-width:560px;font-size:14px;line-height:1.5}
-.detail-layout{display:grid;grid-template-columns:360px minmax(0,1fr);gap:16px;padding:16px 12px 10px}
-.detail-media{display:flex;flex-direction:column;gap:12px}
-.detail-media img{width:100%;border-radius:14px;border:1px solid var(--ink);display:block}
-.detail-media figure{margin:0;background:#fff;border:1px solid var(--ink);border-radius:14px;padding:10px}
-.detail-media figure img{border:0;border-radius:8px}
-.detail-media figcaption{font:500 9px "DM Mono";color:var(--muted);margin-top:6px;text-align:center}
-.facts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.facts div{background:var(--paper2);border:1px solid var(--line);border-radius:10px;padding:9px 11px}
-.facts span{display:block;font:500 9px "DM Mono";letter-spacing:.1em;color:var(--muted)}
-.facts b{font:700 15px Fraunces}
-.detail-main{display:flex;flex-direction:column;gap:14px;min-width:0}
-.price-desk{border:1px solid var(--ink);border-radius:20px;padding:14px 18px;background:var(--paper2)}
-.price-desk .panel-title h3{font-size:34px;font-style:italic}
-.price-desk .panel-title>span{font:500 10px "DM Mono";color:var(--muted)}
-.sources{display:grid;gap:10px;margin-top:12px}
-.source-row{display:grid;grid-template-columns:150px 1fr auto;gap:14px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:#fffdf6}
-.source-row.best{border:2px solid var(--wine);box-shadow:3px 3px 0 var(--gold)}
-.source-row h4{margin:0;font:700 20px Fraunces}
-.source-row small{display:block;font:500 9px "DM Mono";letter-spacing:.08em;color:var(--muted)}
-.source-row .amount{font:900 28px Fraunces;color:var(--wine);line-height:1}
-.source-row .amount.na{font:700 14px "Libre Franklin";color:var(--muted)}
-.source-row .meta{font-size:12px;color:var(--muted);margin-top:3px}
-.buy{border:0;border-radius:999px;background:var(--wine);color:#fff;padding:10px 16px;font-weight:800;text-decoration:none;white-space:nowrap}
-.best-tag{display:inline-block;font:500 9px "DM Mono";background:var(--gold);color:var(--ink);padding:2px 6px;border-radius:5px;margin-left:6px;vertical-align:middle}
-.fine{font-size:11px;color:var(--muted);line-height:1.55;margin:12px 0 0}
-.about-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
-.about-grid article{background:var(--paper2);border:1px solid var(--wine);border-radius:16px;padding:16px}
-.about-grid b{font:500 11px "DM Mono";color:var(--wine)}
-.about-grid h3{font-size:22px;font-style:italic;margin:6px 0}
-.about-grid p{font-size:13px;line-height:1.55;color:var(--muted);margin:0}
-.site-foot{width:min(1364px,calc(100% - 60px));margin:24px auto 40px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
-.site-foot a{color:var(--wine)}
-.market[hidden]{display:none}
-@media(max-width:1100px){.live-rail{grid-template-columns:repeat(3,1fr)}.about-grid{grid-template-columns:1fr 1fr}.detail-layout{grid-template-columns:280px minmax(0,1fr)}}
-@media(max-width:700px){.live-rail{grid-template-columns:1fr 1fr}.detail-layout{grid-template-columns:1fr}.about-grid{grid-template-columns:1fr}.source-row{grid-template-columns:1fr;gap:6px}.stub-img{height:96px}.live-rail .event-stub h3{font-size:16px}}
-.detail-main .chart-card{width:100%;align-self:stretch}
-.chart-card .chart-canvas{min-height:260px}
+/* Events: five printed ticket stubs, then a programme list for later dates. */
+.discover { padding: 8px 0 14px; }
+.section-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.section-heading .plate { overflow-wrap: anywhere; }
+.tabs { display: flex; gap: 9px; margin-left: auto; }
+.text-button { padding: 8px 0; border: 0; background: none; color: var(--wine); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.data-status { min-height: 21px; margin: 10px 0 14px; color: var(--muted); font-size: 14px; }
+
+.rail { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+/* The outline is a filter so that it follows the punched notches. */
+.stub { --stock: var(--paper2); position: relative; display: flex; filter: drop-shadow(1px 0 0 var(--wine)) drop-shadow(-1px 0 0 var(--wine)) drop-shadow(0 1px 0 var(--wine)) drop-shadow(0 -1px 0 var(--wine)); }
+.stub:nth-child(2n) { --stock: var(--sage-stock); }
+.stub:nth-child(3n) { --stock: var(--gold-stock); }
+.ticket-face { --notch: 118px; display: flex; flex: 1; flex-direction: column; min-width: 0; background: var(--stock); -webkit-mask: radial-gradient(circle 9px at 0 var(--notch), transparent 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 9px at 100% var(--notch), transparent 98%, #000) right / 51% 100% no-repeat; mask: radial-gradient(circle 9px at 0 var(--notch), transparent 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 9px at 100% var(--notch), transparent 98%, #000) right / 51% 100% no-repeat; }
+
+/* Photos are printed in wine ink on the ticket stock: dots, thresholded, multiplied. */
+.stub-art { position: relative; flex: none; height: 118px; overflow: hidden; isolation: isolate; background: var(--stock); }
+.halftone { position: absolute; inset: 0; background: #fff; filter: contrast(5); mix-blend-mode: multiply; }
+.halftone img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; filter: grayscale(1) contrast(1.15) brightness(1.5); }
+.halftone::after { content: ""; position: absolute; inset: 0; opacity: .42; background: radial-gradient(circle closest-side, #000, transparent) 0 0 / 5px 5px, radial-gradient(circle closest-side, #000, #fff) 2.5px 2.5px / 5px 5px; }
+.stub-art::after { content: ""; position: absolute; inset: 0; background: var(--wine2); mix-blend-mode: lighten; }
+.stub-photo { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; opacity: 0; transition: opacity .16s; }
+.stub-art.type { display: grid; place-items: center; padding: 0 12px; color: var(--wine); font: 700 30px/1.1 var(--display); text-align: center; text-transform: uppercase; }
+.stub-art.type::after { content: none; }
+.stub-body { display: flex; flex: 1; flex-direction: column; padding: 12px 16px 6px; border-top: 2px dotted var(--wine); }
+.stub time { color: var(--wine2); font: 400 16px/1.25 var(--mono); }
+.stub h3 { margin: 6px 0 7px; font-size: 22px; line-height: 1.17; text-transform: uppercase; overflow-wrap: break-word; }
+.stub h3 button { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 4; width: 100%; padding: 0; border: 0; background: none; font: inherit; text-align: left; text-transform: inherit; }
+.stub h3 button::after { content: ""; position: absolute; inset: 0; z-index: 1; }
+.stub h3 button:focus-visible { outline: 0; }
+.stub h3 button:focus-visible::after { outline: 3px solid var(--wine); outline-offset: -5px; }
+.stub p { font-size: 13px; line-height: 1.35; }
+.stub .state { align-self: flex-start; margin-top: 6px; background: var(--stock); }
+.stub-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 4px; }
+.stub-foot > span { font-size: 13px; }
+.stub-foot strong { white-space: nowrap; font: 400 17px/1.1 var(--slab); color: var(--wine2); }
+.stub.open { filter: drop-shadow(2px 0 0 var(--wine)) drop-shadow(-2px 0 0 var(--wine)) drop-shadow(0 2px 0 var(--wine)) drop-shadow(0 -2px 0 var(--wine)); }
+@media (hover: hover) { .stub:hover .stub-photo { opacity: 1; } .stub:hover h3 { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; } }
+
+.save-event { position: relative; z-index: 2; display: grid; place-items: center; width: 44px; height: 44px; margin-right: -12px; border: 0; background: none; color: var(--wine); }
+.save-event:hover .heart { stroke-width: 3; }
+.state { display: inline-block; padding: 0 6px; border: 1.5px solid var(--wine); color: var(--wine); font-size: 12px; font-weight: 700; line-height: 19px; }
+
+.programme { width: 100%; margin-top: 18px; border-collapse: collapse; border-top: 1px solid var(--ink); }
+.programme th { padding: 8px 12px 7px 0; border-bottom: 1px solid var(--ink); color: var(--muted); font-size: 13px; font-weight: 500; text-align: left; }
+.programme td { padding: 0 12px 0 0; border-bottom: 1px solid var(--line); height: 46px; vertical-align: middle; }
+.programme tr { position: relative; }
+.programme .c-when { width: 222px; padding-left: 12px; font: 400 16px/1.35 var(--mono); white-space: nowrap; }
+.programme .c-venue { width: 270px; color: var(--muted); font-size: 14px; }
+.programme .c-price { width: 150px; color: var(--muted); font-size: 14px; }
+.programme .c-price strong { color: var(--wine); font: 400 16px/1 var(--slab); }
+.programme .c-save { width: 44px; }
+.programme thead th.c-when { font: 500 13px/1.5 "Libre Franklin", sans-serif; }
+.programme.unpriced .c-price { display: none; }
+.programme .c-title button { padding: 4px 0; border: 0; background: none; font: 600 18px/1.25 var(--display); letter-spacing: .015em; text-align: left; text-transform: uppercase; }
+.programme .c-title button::after { content: ""; position: absolute; inset: 0; }
+.programme .c-title .state { margin-left: 8px; }
+.programme tbody tr:hover { background: var(--paper2); }
+.programme tr.open { background: var(--gold-stock); }
+.programme tr.open td { color: var(--ink); }
+.more { display: block; min-height: 44px; margin-top: 4px; }
+
+.waiting .ticket-face { min-height: 298px; }
+.waiting-row { height: 46px; border-bottom: 1px solid var(--line); }
+.empty-state { padding: 26px 24px; border: 1px solid var(--wine); background: var(--paper2); }
+.empty-state strong { display: block; color: var(--wine); font: 700 25px/1.2 var(--display); text-transform: uppercase; }
+.empty-state p { max-width: 62ch; margin-top: 8px; }
+.empty-state .text-button { margin-top: 6px; }
+
+/* Selected event */
+.market { padding: 7px; overflow: hidden; }
+.event-header { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 16px 24px 18px; border-radius: 17px 17px 0 0; background: var(--wine); color: var(--paper2); }
+.event-header h2 { font-size: clamp(27px, 3.1vw, 42px); overflow-wrap: anywhere; }
+.event-header h2:focus { outline: 0; }
+.event-header p { display: flex; flex-wrap: wrap; gap: 2px 18px; margin-top: 8px; }
+.event-header .tix { flex: none; }
+.detail-layout { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 26px; padding: 18px 16px 16px; }
+.detail-layout.plain { grid-template-columns: minmax(0, 1fr); }
+.detail-media { display: grid; align-content: start; gap: 12px; }
+.detail-media img { display: block; width: 100%; height: auto; }
+#marketImage { aspect-ratio: 16 / 9; object-fit: cover; border: 1px solid var(--ink); }
+.detail-media figure { margin: 0; padding: 10px; border: 1px solid var(--ink); background: #fff; }
+.detail-media figcaption { margin-top: 6px; color: var(--muted); font-size: 12px; }
+.detail-main { display: grid; align-content: start; gap: 22px; min-width: 0; }
+.panel-title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.panel-title h3:not(.plate) { font-size: 26px; }
+.panel-title > span { color: var(--muted); font-size: 13px; }
+
+/* Seller tickets */
+.tickets { display: grid; gap: 10px; margin-top: 12px; }
+.ticket { position: relative; display: grid; grid-template-columns: 38px minmax(0, 1fr) 232px; min-height: 124px; }
+.ticket::before, .ticket::after { content: ""; position: absolute; top: 0; bottom: 0; z-index: 2; width: 10px; background: radial-gradient(circle at center, var(--paper) 4.5px, transparent 5px) center / 10px 16px repeat-y; }
+.ticket::before { left: -5px; }
+.ticket::after { right: -5px; }
+.ticket-serial { display: grid; place-items: center; background: var(--wine); color: var(--paper2); font: 400 16px/1 var(--mono); writing-mode: vertical-rl; transform: rotate(180deg); }
+.ticket-main { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px; padding: 16px 22px; border-block: 1px solid var(--wine); background: var(--paper2); }
+.ticket-seller { flex: 1 0 170px; }
+.ticket-seller h4 { margin: 0 0 8px; font: 700 28px/1 var(--display); text-transform: uppercase; }
+.stamp { display: inline-block; padding: 1px 8px; border: 2px solid var(--wine); color: var(--wine); font-size: 13px; font-weight: 700; transform: rotate(-3deg); }
+.stamp.lowest { margin-left: 6px; border-color: var(--olive); color: var(--olive); }
+.ticket-facts { display: flex; flex: 2 0 300px; flex-wrap: wrap; gap: 10px 26px; margin: 0; padding-left: 22px; border-left: 1px dashed var(--ink); }
+.ticket-facts dt { color: var(--muted); font-size: 12px; }
+.ticket-facts dd { margin: 0; font: 400 19px/1.25 var(--mono); }
+.ticket-stub { display: flex; flex-direction: column; justify-content: center; padding: 14px 22px; border: 1px solid var(--wine); border-left: 2px dashed var(--ink); background: var(--gold); }
+.ticket-stub > span { font-size: 13px; font-weight: 600; line-height: 1.3; }
+.ticket-stub > strong { font: 400 32px/1.15 var(--slab); }
+.ticket-stub .tix { margin-top: 9px; }
+.ticket-stub .tix:focus-visible { outline-color: var(--ink); }
+.fine { max-width: 78ch; margin-top: 10px; color: var(--muted); font-size: 13px; }
+
+/* Price history */
+.history { padding-top: 16px; border-top: 1px solid var(--ink); }
+.history-state { margin-top: 8px; }
+.history-state strong { display: block; }
+.history-state span { display: block; max-width: 68ch; color: var(--muted); font-size: 14px; }
+.chart-canvas { position: relative; margin-top: 10px; }
+#priceChart { display: block; width: 100%; height: 250px; font: 400 14px var(--mono); touch-action: pan-y; }
+#priceChart text { fill: var(--muted); }
+#priceChart .name { font: 700 13px "Libre Franklin", sans-serif; }
+.chart-tooltip { position: absolute; top: 0; left: 0; padding: 7px 10px; background: var(--ink); color: var(--paper2); font-size: 13px; line-height: 1.35; white-space: nowrap; opacity: 0; pointer-events: none; }
+.chart-tooltip.visible { opacity: 1; }
+.chart-tooltip b { display: block; }
+.insights { display: grid; grid-template-columns: repeat(3, 1fr); margin: 12px 0 0; border-top: 1px solid var(--line); }
+.insights div { padding: 10px 14px 0; border-left: 1px solid var(--line); }
+.insights div:first-child { padding-left: 0; border-left: 0; }
+.insights dt { color: var(--muted); font-size: 13px; }
+.insights dd { margin: 0; color: var(--wine); font: 400 19px/1.35 var(--slab); }
+
+@media (max-width: 1200px) {
+  .rail { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .stub { grid-column: span 4; }
+  .stub:nth-child(n+4) { grid-column: span 6; }
+  .programme .c-venue { width: 210px; }
+}
+@media (max-width: 1000px) {
+  .detail-layout { grid-template-columns: minmax(0, 1fr); }
+  .detail-media { grid-template-columns: 1fr 1fr; order: 2; }
+  .programme .c-when { width: 212px; }
+  .programme .c-venue { width: 160px; }
+  .programme .c-price { width: 136px; font-size: 13px; }
+
+}
+@media (max-width: 760px) {
+  .tabs { width: calc(100% + 28px); margin-inline: -14px; padding: 3px 14px; overflow-x: auto; scrollbar-width: none; }
+  .tabs .tix { flex: none; padding: 0 17px; }
+  .plate { font-size: 24px; }
+  /* Tickets turn sideways on phones: photo stub on the left, details on the right. */
+  .rail { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+  .stub, .stub:nth-child(n+4) { grid-column: auto; }
+  .ticket-face { flex-direction: row; min-height: 122px; -webkit-mask: radial-gradient(circle 8px at 104px 0, transparent 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle 8px at 104px 100%, transparent 98%, #000) bottom / 100% 51% no-repeat; mask: radial-gradient(circle 8px at 104px 0, transparent 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle 8px at 104px 100%, transparent 98%, #000) bottom / 100% 51% no-repeat; }
+  .stub-art { width: 104px; height: auto; }
+  .stub-art.type { font-size: 19px; }
+  .stub-body { min-width: 0; padding: 11px 14px 2px; border-top: 0; border-left: 2px dotted var(--wine); }
+  .stub h3 { margin: 3px 0 4px; font-size: 20px; }
+  .waiting .ticket-face { min-height: 122px; }
+
+  .programme thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .programme, .programme tbody { display: block; }
+  .programme tr { display: grid; grid-template-columns: minmax(0, 1fr) 44px; padding: 10px 0 10px 8px; border-bottom: 1px solid var(--line); }
+  .programme td { grid-column: 1; width: auto !important; height: auto; padding: 0; border: 0; }
+  .programme .c-when { padding: 0; color: var(--wine2); }
+  .programme .c-title button { padding: 1px 0; }
+  .programme .c-price.none { display: none; }
+  .programme .c-save { grid-row: 1 / span 4; grid-column: 2; align-self: center; }
+  .save-event { margin-right: 0; }
+
+  .market { padding: 5px; }
+  .event-header { flex-direction: column; align-items: flex-start; gap: 14px; padding: 16px; border-radius: 12px 12px 0 0; }
+  .detail-layout { gap: 22px; padding: 16px 9px 14px; }
+  .detail-media { grid-template-columns: 1fr; }
+  .plate.olive { font-size: 21px; }
+  .ticket { grid-template-columns: 30px minmax(0, 1fr); }
+  .ticket-serial { grid-row: 1 / span 2; }
+  .ticket-main { padding: 14px 16px; }
+  .ticket-facts { flex-basis: 100%; gap: 8px 22px; padding: 10px 0 0; border-left: 0; border-top: 1px dashed var(--ink); }
+  .ticket-stub { grid-column: 2; padding: 12px 16px; border: 1px solid var(--wine); border-top: 2px dashed var(--ink); }
+  .insights div { padding-inline: 8px; }
+  .insights dt { font-size: 12px; line-height: 1.3; }
+  .insights dd { font-size: 18px; }
+}
