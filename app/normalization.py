@@ -5,8 +5,10 @@ import json
 import re
 import unicodedata
 from difflib import SequenceMatcher
+from functools import lru_cache
 
 
+@lru_cache(maxsize=8192)
 def normalized_text(value: str | None) -> str:
     text = unicodedata.normalize("NFKD", value or "").encode("ascii", "ignore").decode()
     return re.sub(r"[^a-z0-9]+", " ", text.casefold()).strip()

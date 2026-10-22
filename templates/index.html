@@ -1,19 +1,24 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="Real upcoming events and real published ticket prices across Ticketmaster and SeatGeek, with price history recorded over time.">
-  <meta name="theme-color" content="#f3e8d0">
-  <title>SeatScout — Real ticket prices, in context</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%238f1f25' d='M2 7h28v6a3 3 0 0 0 0 6v6H2v-6a3 3 0 0 0 0-6z'/%3E%3Cpath stroke='%23fff8e9' stroke-width='2' stroke-dasharray='3 2' d='M21 8v16'/%3E%3C/svg%3E">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Antonio:wght@400..700&family=Bevan&family=Libre+Franklin:wght@400..800&family=Share+Tech+Mono&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/app.css">
-  <link rel="stylesheet" href="/static/live.css">
+{% include "_head.html" %}
+  <title>SeatScout: real events and published ticket prices</title>
+  <meta name="description" content="Upcoming events by city, artist, team or venue, with the ticket prices sellers actually publish. Nothing estimated.">
+  <link rel="canonical" href="{{ site_url }}/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="SeatScout">
+  <meta property="og:title" content="SeatScout: real events and published ticket prices">
+  <meta property="og:description" content="Upcoming events by city, artist, team or venue, with the ticket prices sellers actually publish.">
+  <meta property="og:url" content="{{ site_url }}/">
+  <meta name="twitter:card" content="summary">
+  <script src="{{ asset('boot.js') }}"></script>
 </head>
-<body>
+<body data-api-base="{{ api_base }}">
+  <div class="intro" aria-hidden="true">
+    <div class="left"><span><small>Box office</small><b>SeatScout</b><strong>Admit one</strong></span></div>
+    <div class="right"><span><small>Real</small><strong>Events</strong><small>Keep stub</small></span></div>
+    <em>Click to skip</em>
+  </div>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="heart" viewBox="0 0 24 24"><path d="M12 20.3 4.6 13a4.9 4.9 0 0 1 0-7 4.9 4.9 0 0 1 7 0l.4.5.4-.5a4.9 4.9 0 0 1 7 0 4.9 4.9 0 0 1 0 7z"/></symbol></svg>
   <a class="skip" href="#discover">Skip to events</a>
 
@@ -99,7 +104,7 @@
         <div><dt>Live sources only</dt><dd>Every event comes from Ticketmaster’s Discovery API or SeatGeek’s Platform API at the moment you search. Results are cached for five minutes to respect API limits.</dd></div>
         <div><dt>Same show, matched</dt><dd>Listings are grouped across sellers only when the city, venue, date and start time match and the titles are at least 82% similar.</dd></div>
         <div><dt>No invented prices</dt><dd>If a seller doesn’t publish a price, SeatScout says so and links to the seller. Prices are compared only when they share a currency, and fees are marked as unknown.</dd></div>
-        <div><dt>History we recorded</dt><dd>A GitHub Actions job stores real published prices every hour in PostgreSQL. Charts show only those recorded observations.</dd></div>
+        <div><dt>History we recorded</dt><dd>SeatScout checks published prices several times a day and stores what it finds. Charts show only those recorded prices.</dd></div>
       </dl>
     </section>
 
@@ -110,11 +115,12 @@
   </main>
 
   <footer class="site-foot">
-    <p>SeatScout, built by <a href="https://github.com/melon2401">Avantika Menon</a>. <a href="https://github.com/melon2401/seatscout-ticket-deals">Source code</a></p>
+    <p>SeatScout, built by <a href="https://github.com/melon2401">Avantika Menon</a>. <a href="https://github.com/melon2401/seatscout-ticket-deals">Source code</a> · <a href="/privacy">Privacy</a> <button type="button" class="text-button" id="charmToggle" hidden></button></p>
     <p>Event data © Ticketmaster and SeatGeek. Prices can change at checkout.</p>
   </footer>
   <div class="toast" id="toast" role="status"></div>
-  <script>window.SEATSCOUT_API_BASE={{ api_base|default('')|tojson }};</script>
-  <script src="/static/app.js"></script>
+  <noscript><p class="page">SeatScout needs JavaScript to load live events.</p></noscript>
+  <script src="{{ asset('app.js') }}" defer></script>
+  <script src="{{ asset('motion.js') }}" defer></script>
 </body>
 </html>
