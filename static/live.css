@@ -44,7 +44,8 @@
 .programme { width: 100%; margin-top: 18px; border-collapse: collapse; border-top: 1px solid var(--ink); }
 .programme th { padding: 8px 12px 7px 0; border-bottom: 1px solid var(--ink); color: var(--muted); font-size: 13px; font-weight: 500; text-align: left; }
 .programme td { padding: 0 12px 0 0; border-bottom: 1px solid var(--line); height: 46px; vertical-align: middle; }
-.programme tr { position: relative; }
+/* The whole row is clickable through app.js. Safari ignores position on table rows, so an overlay here would cover the page. */
+.programme tbody tr { cursor: pointer; }
 .programme .c-when { width: 222px; padding-left: 12px; font: 400 16px/1.35 var(--mono); white-space: nowrap; }
 .programme .c-venue { width: 270px; color: var(--muted); font-size: 14px; }
 .programme .c-price { width: 150px; color: var(--muted); font-size: 14px; }
@@ -53,7 +54,6 @@
 .programme thead th.c-when { font: 500 13px/1.5 "Libre Franklin", sans-serif; }
 .programme.unpriced .c-price { display: none; }
 .programme .c-title button { padding: 4px 0; border: 0; background: none; font: 600 18px/1.25 var(--display); letter-spacing: .015em; text-align: left; text-transform: uppercase; }
-.programme .c-title button::after { content: ""; position: absolute; inset: 0; }
 .programme .c-title .state { margin-left: 8px; }
 .programme tbody tr:hover { background: var(--paper2); }
 .programme tr.open { background: var(--gold-stock); }

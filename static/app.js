@@ -360,7 +360,7 @@ $("#clearSearch").addEventListener("click", () => { state.query = ""; $("#search
 $("#whenSelect").addEventListener("change", (e) => { state.when = e.target.value; syncUrl(); if (state.events.length) renderRail(); });
 $$(".tabs button").forEach((b) => b.addEventListener("click", () => { setCategory(b.dataset.category); syncUrl(); if (state.query) { if (state.events.length) renderRail(); } else load(); }));
 $("#eventRail").addEventListener("click", (e) => {
-  const b = e.target.closest("button"); if (!b) return;
+  const b = e.target.closest("button") || e.target.closest(".programme tbody tr")?.querySelector("[data-open]"); if (!b) return;
   if (b.dataset.save) { const ev = state.events[+b.dataset.save]; setSaved(ev, !saved.has(ev.event_key), b); }
   else if (b.dataset.open) openEvent(state.events[+b.dataset.open]);
   else if (b.dataset.action === "retry") load();
