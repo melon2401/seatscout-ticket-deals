@@ -33,15 +33,21 @@ def _same_performance(left: dict, right: dict) -> bool:
 
 
 def group_comparisons(events: list[dict]) -> list[dict]:
+    # An event joins a group only when it matches everyone in it, and each seller appears once.
+    matches = [[other for other in events if _same_performance(event, other)] for event in events]
     groups: list[list[dict]] = []
-    for event in events:
-        matches = [other for other in events if _same_performance(event, other)]
-        if len(matches) == 1 and sum(_same_performance(matches[0], other) for other in events) == 1:
-            if any(matches[0] in group for group in groups):
-                continue
-            groups.append([event, matches[0]])
-        else:
-            groups.append([event])
+    grouped: set[int] = set()
+    for event, others in zip(events, matches):
+        if id(event) in grouped:
+            continue
+        group = [event, *others]
+        sellers = {item.get("source") for item in group}
+        mutual = all(_same_performance(left, right) for index, left in enumerate(group) for right in group[index + 1:])
+        exclusive = all(sum(_same_performance(item, other) for other in events) == len(group) - 1 for item in group)
+        if len(sellers) != len(group) or not mutual or not exclusive:
+            group = [event]
+        grouped.update(id(item) for item in group)
+        groups.append(group)
 
     comparisons = []
     for group in groups:
@@ -82,4 +88,4 @@ def group_comparisons(events: list[dict]) -> list[dict]:
                 "fees_included": "unknown",
             },
         })
-    return comparisons
+    return sorted(comparisons, key=lambda item: (item["date"] or "9999", item["local_time"] or "99"))

@@ -34,8 +34,8 @@ function niceDate(iso, time) {
   return time ? `${date}, ${niceTime(time)}` : date;
 }
 function ago(iso) { if (!iso) return ""; const s = Math.max(0, (Date.now() - new Date(iso)) / 1000); return s < 60 ? "just now" : s < 3600 ? Math.round(s / 60) + " min ago" : Math.round(s / 3600) + " h ago"; }
-const STATUS = { onsale: "On sale", offsale: "Off sale", cancelled: "Cancelled", postponed: "Postponed", rescheduled: "Rescheduled" };
-const CLOSED = new Set(["cancelled", "postponed", "offsale"]);
+const STATUS = { onsale: "On sale", offsale: "Off sale", cancelled: "Cancelled", postponed: "Postponed", rescheduled: "Rescheduled", soldout: "Sold out" };
+const CLOSED = new Set(["cancelled", "postponed", "offsale", "soldout"]);
 const SOURCE_TYPE = { live_official: "Official", live_resale: "Resale" };
 
 // Cheapest real price for an event. Prefers a same-currency comparison from the API.
@@ -80,7 +80,7 @@ function statusLine(data) {
 function emptyMessage(mode) {
   if (mode === "rate_limited") return ["That’s a lot of searches.", `SeatScout limits how fast one visitor can search so there is enough for everyone. Try again in about ${state.wait} second${state.wait === 1 ? "" : "s"}.`, "retry", "Try again"];
   if (mode === "unreachable") return ["SeatScout couldn’t load events.", "The connection to the server failed. Check your internet connection, then try again.", "retry", "Try again"];
-  if (mode === "provider_error") return ["The ticket sellers didn’t answer.", "Ticketmaster or SeatGeek is having trouble right now. Try again in a minute; SeatScout won’t show placeholder results instead.", "retry", "Try again"];
+  if (mode === "provider_error") return ["The ticket sellers didn’t answer.", "They may be having trouble right now. Try again in a minute; SeatScout won’t show placeholder results instead.", "retry", "Try again"];
   if (mode === "providers_not_configured") return ["No live data source is connected.", "This deployment has no ticket-seller API keys, so there is nothing real to show."];
   if (mode === "filtered") return ["Nothing matches these filters.", "Other events loaded, but none fit the category and dates you picked.", "reset", "Show all of them"];
   return ["No upcoming events found.", "Try another spelling, a nearby city, or a broader search like a venue name."];
@@ -91,7 +91,7 @@ function withinWhen(ev) {
   const days = Math.round((new Date(ev.date + "T00:00:00") - new Date(new Date().toDateString())) / 864e5);
   return days >= 0 && days <= Number(state.when);
 }
-// Browsing is filtered by the API. Search isn't, and SeatGeek names its categories differently.
+// Browsing is filtered by the API. Search isn't, and sellers name their categories differently.
 function inCategory(ev) {
   if (state.category === "All" || !state.query) return true;
   const c = (ev.category || "").toLowerCase();
@@ -186,12 +186,13 @@ function ticketHTML(ev, s, h) {
   }
   if (s.listing_count != null) facts.push(["Listings", s.listing_count.toLocaleString("en-CA")]);
   if (!facts.length) facts.push(["Date", niceDate(ev.date)], ["Starts", niceTime(ev.local_time) || "To be announced"]);
-  facts.push(["Fees", "Not stated"]);
+  const allIn = priced && s.fees_included === "included";
+  facts.push(["Fees and tax", allIn ? "Included" : "Not stated"]);
   if (priced && !s.currency) facts.push(["Currency", "Not stated"]);
   return `<article class="ticket"><div class="ticket-serial" aria-hidden="true">${esc(ev.date ? new Date(ev.date + "T12:00:00").toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "Date TBA")}</div>
     <div class="ticket-main"><div class="ticket-seller"><h4>${esc(s.provider)}</h4>${SOURCE_TYPE[s.price_type] ? `<span class="stamp">${SOURCE_TYPE[s.price_type]}</span>` : ""}${best ? '<span class="stamp lowest">Lowest</span>' : ""}</div>
     <dl class="ticket-facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl></div>
-    <div class="ticket-stub">${priced ? `<span>Lowest published</span><strong>${esc(money(s.published_minimum, s.currency))}</strong>` : "<span>This seller hasn’t published a price</span>"}
+    <div class="ticket-stub">${priced ? `<span>${allIn ? "Lowest total" : "Lowest published"}</span><strong>${esc(money(s.published_minimum, s.currency))}</strong>` : "<span>This seller hasn’t published a price</span>"}
     ${safeUrl(s.url) ? `<a class="tix solid" href="${esc(s.url)}" target="_blank" rel="noopener" aria-label="See tickets on ${esc(s.provider)}, opens in a new tab">See tickets</a>` : ""}</div></article>`;
 }
 
@@ -219,8 +220,10 @@ function openEvent(ev, scroll = true) {
   $("#marketSources").innerHTML = ev.sources.map((s) => ticketHTML(ev, s, h)).join("");
   const only = ev.sources.length === 1 ? ev.sources[0].provider : null;
   $("#pricesNote").textContent = hasPrice(ev)
-    ? "Prices are the lowest published by each seller when SeatScout checked. Sellers don’t say whether fees and taxes are included, so the total can change at checkout."
-    : only === "SeatGeek" ? "SeatScout won’t guess a price; follow the link to see current prices on the seller’s site."
+    ? ev.sources.every((s) => s.published_minimum == null || s.fees_included === "included")
+      ? `${only || "The seller"} says this total includes fees and tax. It was the lowest when SeatScout checked and can change at checkout.`
+      : `Prices are the lowest published by each seller when SeatScout checked. ${ev.sources.some((s) => s.fees_included === "included") ? "Some include fees and tax and some don’t say, so compare the final totals at checkout." : "The seller doesn’t say whether fees and taxes are included, so the total can change at checkout."}`
+    : only && only !== "Ticketmaster" ? "SeatScout won’t guess a price; follow the link to see current prices on the seller’s site."
     : "Ticketmaster often doesn’t share prices through its public API. SeatScout won’t guess; follow the link to see current prices on the seller’s site.";
   loadHistory(ev);
   // Mark the open event in place, so the list keeps its scroll position and keyboard focus.
