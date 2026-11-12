@@ -4,7 +4,7 @@
 
 **Live demo:** https://seatscout-ticket-deals.onrender.com (free tier, so the first load can take ~30 s while it wakes up)
 
-Browse upcoming events in a city or search any artist, team, show or venue. SeatScout pulls live events from Ticketmaster (and SeatGeek when configured), groups the same performance across sellers, shows only prices the sellers actually publish, and charts price history from snapshots it records itself. No account needed: saved events live in the browser.
+Browse upcoming events in a city or search any artist, team, show or venue. SeatScout pulls live events from Ticketmaster and Showpass (and SeatGeek when configured), groups the same performance across sellers, shows only prices the sellers actually publish, and charts price history from snapshots it records itself. No account needed: saved events live in the browser.
 
 ## Architecture
 
@@ -12,7 +12,7 @@ Browse upcoming events in a city or search any artist, team, show or venue. Seat
 Browser (Jinja + vanilla JS)
    │  /api/search, /api/history/{event}
    ▼
-FastAPI ──► provider adapters ──► Ticketmaster Discovery · SeatGeek
+FastAPI ──► provider adapters ──► Ticketmaster Discovery · Showpass · SeatGeek
    │          retries + backoff, 5-min TTL cache, credential-safe errors
    │          cross-provider matching (venue + date + time + fuzzy title)
    ▼
@@ -49,7 +49,7 @@ Copy `.env.example` to `.env` and add `TICKETMASTER_API_KEY` and, optionally, `S
 .venv/bin/python -m unittest -v tests.test_app tests.test_providers tests.test_hardening
 ```
 
-Live results are normalized as `live_official` (Ticketmaster) or `live_resale` (SeatGeek). `GET /api/discover?city=Toronto&category=Music` lists upcoming events. Searches with live prices are saved to the configured database. `GET /api/history/{event_key}` returns stored observations for price-history charts.
+Live results are normalized as `live_official` (Ticketmaster and Showpass) or `live_resale` (SeatGeek). `GET /api/discover?city=Toronto&category=Music` lists upcoming events. Searches with live prices are saved to the configured database. `GET /api/history/{event_key}` returns stored observations for price-history charts.
 
 ## Price snapshots
 
