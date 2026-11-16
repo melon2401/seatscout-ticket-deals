@@ -196,6 +196,18 @@ function ticketHTML(ev, s, h) {
     ${safeUrl(s.url) ? `<a class="tix solid" href="${esc(s.url)}" target="_blank" rel="noopener" aria-label="See tickets on ${esc(s.provider)}, opens in a new tab">See tickets</a>` : ""}</div></article>`;
 }
 
+// Resale sites that don't share prices with SeatScout. Plain links to their own search pages.
+const RESALE = [["StubHub", "https://www.stubhub.ca/search?q="], ["Vivid Seats", "https://www.vividseats.com/search?searchTerm="], ["TickPick", "https://www.tickpick.com/search?q="]];
+function renderResale(ev) {
+  // Local shows sold only on Showpass rarely reach the big resale sites.
+  const show = !CLOSED.has(ev.status) && ev.sources.some((s) => s.provider === "Ticketmaster");
+  $("#resale").hidden = !show;
+  if (!show) return;
+  // Titles can start with a promotion, as in "SUNDAY FUNDAY | Raptors v Celtics". The longest part names the event.
+  const name = ev.title.split("|").map((part) => part.trim()).sort((a, b) => b.length - a.length)[0];
+  $("#resaleLinks").innerHTML = RESALE.map(([site, url]) => `<a class="tix" href="${esc(url + encodeURIComponent(name))}" target="_blank" rel="noopener" aria-label="Search ${esc(site)} for ${esc(name)}, opens in a new tab">${esc(site)}</a>`).join("");
+}
+
 function syncSaveMain() {
   const on = !!state.active && saved.has(state.active.event_key);
   $("#saveMarket").setAttribute("aria-pressed", on);
@@ -225,6 +237,7 @@ function openEvent(ev, scroll = true) {
       : `Prices are the lowest published by each seller when SeatScout checked. ${ev.sources.some((s) => s.fees_included === "included") ? "Some include fees and tax and some don’t say, so compare the final totals at checkout." : "The seller doesn’t say whether fees and taxes are included, so the total can change at checkout."}`
     : only && only !== "Ticketmaster" ? "SeatScout won’t guess a price; follow the link to see current prices on the seller’s site."
     : "Ticketmaster often doesn’t share prices through its public API. SeatScout won’t guess; follow the link to see current prices on the seller’s site.";
+  renderResale(ev);
   loadHistory(ev);
   // Mark the open event in place, so the list keeps its scroll position and keyboard focus.
   $$("#eventRail [data-open]").forEach((b) => b.closest("li, tr").classList.toggle("open", state.events[+b.dataset.open] === ev));

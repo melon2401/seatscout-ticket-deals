@@ -29,6 +29,7 @@ A ticket price comparison site (Toronto edition) with a vintage box-office desig
 - `static/motion.js` is decoration only. The site must work without it, with reduced motion and on touch screens.
 - The Content Security Policy in `app/main.py` blocks inline scripts. Pass data through `data-` attributes.
 - Only use official or documented public APIs. No scraping. District by Zomato (India) bans copying and displaying its listings in its terms, checked 2026-12-24.
+- StubHub, Vivid Seats and TickPick are links to their own search only (`RESALE` in `static/app.js`). Never show their prices without a partner feed.
 - Showpass needs no key. Its prices are totals with fees and tax; it filters by coordinates, so a new city needs an entry in `ShowpassProvider.places`. `SHOWPASS_ENABLED=0` turns it off.
 - Safari ignores `position` on table rows. Check pointer changes in Safari as well as Chrome.
 - Stay on free tiers. Ticketmaster's free quota is 5,000 requests a day.
