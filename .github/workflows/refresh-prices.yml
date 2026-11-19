@@ -4,6 +4,10 @@ on:
   schedule:
     - cron: "17 * * * *"
   workflow_dispatch:
+  # Also run when the collector changes, so new sources fill in straight away.
+  push:
+    branches: [main]
+    paths: [scripts/refresh_prices.py, app/city.py, .github/workflows/refresh-prices.yml]
 
 permissions:
   contents: read
