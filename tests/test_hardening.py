@@ -8,7 +8,9 @@ from unittest.mock import AsyncMock, patch
 
 from fastapi.testclient import TestClient
 
-from app import main, providers
+from datetime import datetime, timedelta, timezone
+
+from app import city, main, providers, storage
 from app.http import ProviderError
 from app.limits import DailyBudget, RateLimiter
 from app.normalization import group_comparisons
@@ -117,6 +119,28 @@ class HardeningTests(unittest.TestCase):
         result = group_comparisons([*sellers, early])
         self.assertEqual([len(item["sources"]) for item in result], [1, 3])
         self.assertEqual(result[1]["market"]["lowest_published"], 45)
+
+    def test_city_listings_are_labelled_and_never_beat_live_prices(self):
+        start = datetime.now(timezone.utc).replace(hour=1, minute=0, second=0, microsecond=0) + timedelta(days=5)
+        day = start.astimezone(city.ZONE)
+        base = {"submission_id": "a1", "event_status": "Approved", "event_name": "Albert Lee", "calendar_date": day.isoformat(), "event_category": ["Music"],
+                "event_price_low": "40.00", "event_price_high": "55.00", "ticket_website": "https://venue.example/lee",
+                "event_dates": [{"date": start.timestamp() * 1000}], "event_locations": [{"location_name": "Hugh's Room Live"}]}
+        records = [base, base, {**base, "submission_id": "a2", "event_price_low": "0"}, {**base, "submission_id": "a3", "ticket_website": "venue.example"},
+                   {**base, "submission_id": "a4", "event_category": ["Museum"]}, {**base, "submission_id": "a5", "event_dates": "broken"}]
+        shows = city.parse_feed(records)
+        self.assertEqual([show["id"] for show in shows], ["a1"])
+        storage.save_listings(city.NAME, shows)
+        providers.search_cache.clear()
+        found = asyncio.run(city.CityOfTorontoProvider().search("albert hugh"))
+        self.assertEqual((found[0]["local_time"], found[0]["low"], found[0]["price_type"]), (day.strftime("%H:%M"), 40.0, "listed"))
+        self.assertEqual(asyncio.run(city.CityOfTorontoProvider().discover("Montreal")), [])
+        self.assertEqual(save_event_snapshots(found), 0)
+        live = {**found[0], "source": "Showpass", "slug": "sp-9", "venue": "Hugh's Room", "low": 53.87, "price_type": "live_official"}
+        group = group_comparisons([found[0], live])
+        self.assertEqual(len(group), 1)
+        self.assertEqual(group[0]["market"]["lowest_published"], 53.87)
+        self.assertEqual([source["provider"] for source in group[0]["sources"]], ["Showpass", city.NAME])
 
     def test_simultaneous_searches_share_one_request(self):
         calls = 0
