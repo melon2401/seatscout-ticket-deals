@@ -24,13 +24,15 @@ A ticket price comparison site (Toronto edition) with a vintage box-office desig
 ## Decisions and constraints
 
 - Never commit secrets. `.env` is gitignored. Production values live in Render and GitHub secrets.
-- Never show estimated, demo or placeholder prices. `price_type` is `live_official` (Ticketmaster, Showpass) or `live_resale` (SeatGeek). Ticketmaster sends 0 as a placeholder; it is not a price.
+- Never show estimated, demo or placeholder prices. `price_type` is `live_official` (Ticketmaster, Showpass) or `live_resale` (SeatGeek). `listed` is a price a venue gave the City of Toronto calendar: real but not live, so it is labelled, never ranked as lowest over a live price and never saved to history. Ticketmaster sends 0 as a placeholder; it is not a price.
 - Design: wine, cream and gold only, ticket-shaped buttons, Antonio/Bevan/Share Tech Mono. The owner rejected pill buttons, Fraunces, extra colours and anything that hangs from or follows the cursor.
 - `static/motion.js` is decoration only. The site must work without it, with reduced motion and on touch screens.
 - The Content Security Policy in `app/main.py` blocks inline scripts. Pass data through `data-` attributes.
 - Only use official or documented public APIs. No scraping. District by Zomato (India) bans copying and displaying its listings in its terms, checked 2026-12-24.
 - StubHub, Vivid Seats and TickPick are links to their own search only (`RESALE` in `static/app.js`). Never show their prices without a partner feed.
 - Showpass needs no key. Its prices are totals with fees and tax; it filters by coordinates, so a new city needs an entry in `ShowpassProvider.places`. `SHOWPASS_ENABLED=0` turns it off.
+- `app/city.py` reads the City of Toronto feed (Open Government Licence, keep the footer credit). The file is over 250 MB, so only the price collector downloads it, at most every 20 hours, and saves the shows in `source_listings`. It has no licence for organizers' photos, so none are shown.
+- Checked 2026-12-25 and not added: Ticket Fairy (one Toronto event), Montreal and Calgary open data (no prices), Bandsintown (artists only).
 - Safari ignores `position` on table rows. Check pointer changes in Safari as well as Chrome.
 - Stay on free tiers. Ticketmaster's free quota is 5,000 requests a day.
 - `app/storage.py` loads `.env` itself, and real environment variables take precedence. `postgresql://` URLs are rewritten to the psycopg driver.
