@@ -1,5 +1,7 @@
 # SeatScout
 
+**Project timeline.** Development ran from April through July 2026, picked up in September and October, and wrapped up in November. Testing ran alongside development.
+
 ![Tests](https://github.com/melon2401/seatscout-ticket-deals/actions/workflows/tests.yml/badge.svg)
 
 **Live demo:** https://seatscout-ticket-deals.onrender.com (free tier, so the first load can take ~30 s while it wakes up)
