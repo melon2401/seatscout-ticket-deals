@@ -58,7 +58,7 @@ class SeatScoutTests(unittest.TestCase):
         self.assertEqual(payload["mode"], "estimated")
         self.assertEqual(payload["fallback_reason"], "provider_error")
         ticketmaster = next(source for source in payload["sources"] if source["name"] == "Ticketmaster")
-        self.assertEqual(ticketmaster, {"name": "Ticketmaster", "status": "error", "count": 0})
+        self.assertEqual(ticketmaster, {"name": "Ticketmaster", "status": "error", "reason": "unexpected", "count": 0})
         self.assertNotIn("secret upstream detail", str(payload))
 
     def test_live_price_snapshots_are_stored(self):
@@ -90,6 +90,9 @@ class SeatScoutTests(unittest.TestCase):
         self.assertIsNone(group_comparisons(records)[0]["market"]["lowest_published"])
         records[1]["local_time"] = "17:00"
         self.assertEqual(len(group_comparisons(records)), 2)
+
+    def test_unknown_event_slug_returns_404(self):
+        self.assertEqual(self.client.get("/api/events/not-a-real-event").status_code, 404)
 
     def test_canonical_key_separates_dates(self):
         first = canonical_event_key({"artist": "Oasis", "city": "Toronto", "date": "2027-08-24"})
