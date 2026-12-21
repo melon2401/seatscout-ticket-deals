@@ -22,44 +22,47 @@ from app.storage import get_price_history, save_event_snapshots
 class SeatScoutTests(unittest.TestCase):
     client = TestClient(app)
 
-    def test_home_renders_without_generic_tagline(self):
+    def test_home_renders_without_demo_data(self):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
-        self.assertIn("Find the best ticket", response.text)
-        self.assertNotIn("Every seller. One honest total", response.text)
-
-    def test_event_api_has_comparison_data(self):
-        payload = self.client.get("/api/events/the-weeknd-toronto").json()
-        self.assertTrue(payload["offers"])
-        self.assertEqual(payload["history"]["low"][-1], 224)
+        self.assertIn("Nothing made up", response.text)
+        for fake in ("StubHub", "Vivid Seats", "Good time to buy", "estimated from"):
+            self.assertNotIn(fake, response.text)
 
     def test_provider_status_is_transparent(self):
         payload = self.client.get("/api/providers").json()
         names = {provider["name"] for provider in payload["providers"]}
-        self.assertGreaterEqual(names, {"Ticketmaster", "SeatGeek"})
+        self.assertEqual(names, {"Ticketmaster", "SeatGeek"})
 
-    def test_search_tolerates_artist_and_venue_typos(self):
-        artist_results = self.client.get("/api/search", params={"q": "Talyor Swift"}).json()["events"]
-        venue_results = self.client.get("/api/search", params={"q": "Rogers Centar"}).json()["events"]
-        self.assertEqual(artist_results[0]["artist"], "Taylor Swift")
-        self.assertTrue(any(event["venue"] == "Rogers Centre" for event in venue_results))
-
-    def test_search_explains_when_live_providers_are_not_configured(self):
+    def test_search_never_falls_back_to_invented_events(self):
         payload = self.client.get("/api/search", params={"q": "The Weeknd", "city": "Toronto"}).json()
-        self.assertEqual(payload["mode"], "estimated")
-        self.assertEqual(payload["fallback_reason"], "providers_not_configured")
-        self.assertTrue(all(source["status"] == "not_configured" for source in payload["sources"]))
+        self.assertEqual(payload["mode"], "providers_not_configured")
+        self.assertEqual(payload["events"], [])
+        discover = self.client.get("/api/discover", params={"city": "Toronto"}).json()
+        self.assertEqual(discover["events"], [])
 
     def test_search_reports_provider_failure_without_exposing_details(self):
         with patch.dict(os.environ, {"TICKETMASTER_API_KEY": "test-key"}), patch(
             "app.main.TicketmasterProvider.search", new=AsyncMock(side_effect=RuntimeError("secret upstream detail"))
         ):
             payload = self.client.get("/api/search", params={"q": "Concert", "city": "Toronto"}).json()
-        self.assertEqual(payload["mode"], "estimated")
-        self.assertEqual(payload["fallback_reason"], "provider_error")
+        self.assertEqual(payload["mode"], "provider_error")
+        self.assertEqual(payload["events"], [])
         ticketmaster = next(source for source in payload["sources"] if source["name"] == "Ticketmaster")
         self.assertEqual(ticketmaster, {"name": "Ticketmaster", "status": "error", "reason": "unexpected", "count": 0})
         self.assertNotIn("secret upstream detail", str(payload))
+
+    def test_live_results_are_grouped_and_priced_only_from_providers(self):
+        event = {"slug": "TM9", "provider_event_id": "TM9", "artist": "Raptors vs. Heat", "city": "Toronto", "date": "2027-01-15",
+                 "local_time": "19:30", "venue": "Scotiabank Arena", "category": "Sports", "low": None, "high": None, "currency": None,
+                 "source": "Ticketmaster", "price_type": "live_official", "url": "https://example.com", "image": "https://img", "status": "onsale"}
+        with patch.dict(os.environ, {"TICKETMASTER_API_KEY": "k"}), patch("app.main.TicketmasterProvider.discover", new=AsyncMock(return_value=[event])):
+            payload = self.client.get("/api/discover", params={"city": "Toronto", "category": "Sports"}).json()
+        self.assertEqual(payload["mode"], "live")
+        item = payload["events"][0]
+        self.assertIsNone(item["market"]["lowest_published"])
+        self.assertEqual(item["image"], "https://img")
+        self.assertEqual(item["history_keys"], ["tm9"])
 
     def test_live_price_snapshots_are_stored(self):
         key = "test-live-event"
@@ -90,9 +93,6 @@ class SeatScoutTests(unittest.TestCase):
         self.assertIsNone(group_comparisons(records)[0]["market"]["lowest_published"])
         records[1]["local_time"] = "17:00"
         self.assertEqual(len(group_comparisons(records)), 2)
-
-    def test_unknown_event_slug_returns_404(self):
-        self.assertEqual(self.client.get("/api/events/not-a-real-event").status_code, 404)
 
     def test_canonical_key_separates_dates(self):
         first = canonical_event_key({"artist": "Oasis", "city": "Toronto", "date": "2027-08-24"})

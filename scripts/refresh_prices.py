@@ -15,18 +15,20 @@ from app.storage import init_db, save_event_snapshots
 
 
 async def refresh() -> int:
+    """Store a price snapshot for every priced upcoming event in the tracked city,
+    plus any extra tracked searches. Only real, published prices are stored."""
     load_dotenv()
-    searches = [item.strip() for item in os.getenv("TRACKED_SEARCHES", "").split(",") if item.strip()]
     city = os.getenv("TRACKED_CITY", "Toronto")
-    providers = (TicketmasterProvider(), SeatGeekProvider())
+    searches = [item.strip() for item in os.getenv("TRACKED_SEARCHES", "").split(",") if item.strip()]
     captured = 0
-    for query in searches:
-        for provider in providers:
+    for provider in (TicketmasterProvider(), SeatGeekProvider()):
+        calls = [provider.discover(city, segment) for segment in (None, "Music", "Sports", "Arts & Theatre")]
+        calls += [provider.search(query, city) for query in searches]
+        for call in calls:
             try:
-                events = await provider.search(query, city)
-                captured += save_event_snapshots(events)
+                captured += save_event_snapshots(await call)
             except Exception as error:
-                print(f"{provider.name}: {query}: {error}")
+                print(f"{provider.name}: {type(error).__name__}")
     return captured
 
 
