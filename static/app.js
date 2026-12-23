@@ -1,10 +1,10 @@
 // SeatScout front end. Every number shown comes from the API response or from
 // price snapshots SeatScout recorded; nothing is generated in the browser.
-const apiBase = (window.SEATSCOUT_API_BASE || "").replace(/\/$/, "");
+const apiBase = (document.body.dataset.apiBase || "").replace(/\/$/, "");
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
-const STUBS = 5, ROWS = 8;
-const state = { city: "Toronto", category: "All", query: "", when: "all", events: [], active: null, fetchedAt: null, mode: null, showAll: false };
+const STUBS = 5, ROWS = 8, MORE = 20;
+const state = { city: "Toronto", category: "All", query: "", when: "all", events: [], active: null, fetchedAt: null, mode: null, rows: ROWS, wait: 60 };
 const saved = readSaved();
 let loadId = 0;
 
@@ -14,6 +14,8 @@ function readSaved() {
 }
 function esc(v) { return String(v ?? "").replace(/[&<>'"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" })[c]); }
 function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 2400); }
+const say = (name, detail) => document.dispatchEvent(new CustomEvent("seatscout:" + name, { detail }));
+const safeUrl = (u) => /^https?:\/\//i.test(u || "") ? u : "";
 const heart = '<svg class="heart" aria-hidden="true"><use href="#heart"/></svg>';
 
 function money(amount, currency) {
@@ -33,6 +35,7 @@ function niceDate(iso, time) {
 }
 function ago(iso) { if (!iso) return ""; const s = Math.max(0, (Date.now() - new Date(iso)) / 1000); return s < 60 ? "just now" : s < 3600 ? Math.round(s / 60) + " min ago" : Math.round(s / 3600) + " h ago"; }
 const STATUS = { onsale: "On sale", offsale: "Off sale", cancelled: "Cancelled", postponed: "Postponed", rescheduled: "Rescheduled" };
+const CLOSED = new Set(["cancelled", "postponed", "offsale"]);
 const SOURCE_TYPE = { live_official: "Official", live_resale: "Resale" };
 
 // Cheapest real price for an event. Prefers a same-currency comparison from the API.
@@ -48,8 +51,9 @@ function headline(ev) {
 const hasPrice = (ev) => ev.sources.some((s) => s.published_minimum != null);
 
 async function api(path) {
-  const r = await fetch(apiBase + path);
-  if (!r.ok) throw new Error("HTTP " + r.status);
+  // Long enough for the free server to wake up, short enough that nobody waits forever.
+  const r = await fetch(apiBase + path, { signal: AbortSignal.timeout(75000) });
+  if (!r.ok) throw Object.assign(new Error("HTTP " + r.status), { status: r.status, wait: Number(r.headers.get("Retry-After")) || 60 });
   return r.json();
 }
 
@@ -67,13 +71,14 @@ function statusLine(data) {
   }
   sources.forEach((s) => {
     if (s.status === "not_configured") out.push(`${s.name} isn’t connected yet.`);
-    if (s.status === "error") out.push(`${s.name} is unavailable right now.`);
+    if (s.status === "error") out.push(s.reason === "daily_limit" ? `SeatScout has used today’s ${s.name} searches.` : `${s.name} is unavailable right now.`);
     if (s.status === "no_match") out.push(`${s.name} has no matches.`);
   });
   return out.join(" ");
 }
 
 function emptyMessage(mode) {
+  if (mode === "rate_limited") return ["That’s a lot of searches.", `SeatScout limits how fast one visitor can search so there is enough for everyone. Try again in about ${state.wait} second${state.wait === 1 ? "" : "s"}.`, "retry", "Try again"];
   if (mode === "unreachable") return ["SeatScout couldn’t load events.", "The connection to the server failed. Check your internet connection, then try again.", "retry", "Try again"];
   if (mode === "provider_error") return ["The ticket sellers didn’t answer.", "Ticketmaster or SeatGeek is having trouble right now. Try again in a minute; SeatScout won’t show placeholder results instead.", "retry", "Try again"];
   if (mode === "providers_not_configured") return ["No live data source is connected.", "This deployment has no ticket-seller API keys, so there is nothing real to show."];
@@ -105,8 +110,8 @@ const stateTag = (ev) => ev.status && ev.status !== "onsale" && STATUS[ev.status
 const saveButton = (ev, i) => `<button type="button" class="save-event" data-save="${i}" aria-pressed="${saved.has(ev.event_key)}" aria-label="Save ${esc(ev.title)}, ${esc(niceDate(ev.date))}">${heart}</button>`;
 
 function stubHTML(ev) {
-  const i = state.events.indexOf(ev), src = esc(ev.image);
-  const art = ev.image
+  const i = state.events.indexOf(ev), src = esc(safeUrl(ev.image));
+  const art = src
     ? `<div class="stub-art"><div class="halftone"><img src="${src}" alt=""></div><img class="stub-photo" src="${src}" alt=""></div>`
     : `<div class="stub-art type" aria-hidden="true">${esc(ev.genre || ev.category || "Live")}</div>`;
   return `<li class="stub${ev === state.active ? " open" : ""}"><div class="ticket-face">${art}
@@ -121,7 +126,7 @@ function rowHTML(ev) {
     <td class="c-price${hasPrice(ev) ? "" : " none"}">${priceCell(ev)}</td><td class="c-save">${saveButton(ev, i)}</td></tr>`;
 }
 
-function renderRail() {
+function renderRail(deal = true) {
   const rail = $("#eventRail");
   rail.setAttribute("aria-busy", "false");
   const list = state.events.filter(withinWhen).filter(inCategory);
@@ -130,14 +135,16 @@ function renderRail() {
     rail.innerHTML = `<div class="empty-state"><strong>${esc(title)}</strong><p>${esc(body)}</p>${action ? `<button type="button" class="text-button" data-action="${action}">${esc(label)}</button>` : ""}</div>`;
     return;
   }
-  const later = list.slice(STUBS), rows = state.showAll ? later : later.slice(0, ROWS), hidden = later.length - rows.length;
-  rail.innerHTML = `<ul class="rail">${list.slice(0, STUBS).map(stubHTML).join("")}</ul>` + (later.length
-    ? `<table class="programme${later.some(hasPrice) ? "" : " unpriced"}"><thead><tr><th class="c-when" scope="col">When</th><th scope="col">Later dates</th><th class="c-venue" scope="col">Venue</th><th class="c-price" scope="col">Lowest price</th><th scope="col"><span class="sr">Save</span></th></tr></thead><tbody>${rows.map(rowHTML).join("")}</tbody></table>${hidden ? `<button type="button" class="text-button more" data-action="more">Show ${hidden} more event${hidden === 1 ? "" : "s"}</button>` : ""}` : "");
+  // Shows you can still get into come first. Closed ones stay at the end of the list, tagged.
+  const open = list.filter((ev) => !CLOSED.has(ev.status)), top = open.slice(0, STUBS);
+  const later = [...open.slice(STUBS), ...list.filter((ev) => CLOSED.has(ev.status))], rows = later.slice(0, state.rows), hidden = later.length - rows.length;
+  rail.innerHTML = `<ul class="rail${deal ? " deal" : ""}">${top.map(stubHTML).join("")}</ul>` + (later.length
+    ? `<table class="programme${later.some(hasPrice) ? "" : " unpriced"}"><thead><tr><th class="c-when" scope="col">When</th><th scope="col">More events</th><th class="c-venue" scope="col">Venue</th><th class="c-price" scope="col">Lowest price</th><th scope="col"><span class="sr">Save</span></th></tr></thead><tbody>${rows.map(rowHTML).join("")}</tbody></table>${hidden ? `<button type="button" class="text-button more" data-action="more">Show ${Math.min(MORE, hidden)} more of ${hidden}</button>` : ""}` : "");
 }
 
 function renderSign() {
   $("#signCity").textContent = state.city;
-  const next = state.query ? null : state.events.find((ev) => ev.date && ev.status !== "cancelled" && ev.status !== "postponed");
+  const next = state.query ? null : state.events.find((ev) => ev.date && !CLOSED.has(ev.status));
   $("#signNext").hidden = !next;
   if (!next) return;
   $("#signTitle").textContent = next.title;
@@ -147,7 +154,7 @@ function renderSign() {
 
 async function load() {
   const id = ++loadId, city = encodeURIComponent(state.city);
-  state.events = []; state.active = null; state.showAll = false;
+  state.events = []; state.active = null; state.rows = ROWS;
   $("#market").hidden = true; $("#signNext").hidden = true;
   skeleton();
   $("#dataStatus").textContent = "Fetching live events…";
@@ -159,14 +166,15 @@ async function load() {
     if (id !== loadId) return; // a newer search or tab has replaced this one
     state.events = data.events || []; state.mode = data.mode; state.fetchedAt = data.fetched_at;
     $("#dataStatus").textContent = statusLine(data);
-  } catch {
+  } catch (err) {
     if (id !== loadId) return;
-    state.mode = "unreachable";
+    state.mode = err.status === 429 ? "rate_limited" : "unreachable"; state.wait = err.wait;
     $("#dataStatus").textContent = "";
   } finally { clearTimeout(slow); }
   renderSign();
   const shown = state.events.filter(withinWhen).filter(inCategory);
-  if (shown.length) openEvent(shown.find((e) => headline(e)) || shown[0], false); else renderRail();
+  renderRail();
+  if (shown.length) openEvent(shown.find((e) => headline(e) && !CLOSED.has(e.status)) || shown.find((e) => !CLOSED.has(e.status)) || shown[0], false);
 }
 
 function ticketHTML(ev, s, h) {
@@ -184,7 +192,7 @@ function ticketHTML(ev, s, h) {
     <div class="ticket-main"><div class="ticket-seller"><h4>${esc(s.provider)}</h4>${SOURCE_TYPE[s.price_type] ? `<span class="stamp">${SOURCE_TYPE[s.price_type]}</span>` : ""}${best ? '<span class="stamp lowest">Lowest</span>' : ""}</div>
     <dl class="ticket-facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl></div>
     <div class="ticket-stub">${priced ? `<span>Lowest published</span><strong>${esc(money(s.published_minimum, s.currency))}</strong>` : "<span>This seller hasn’t published a price</span>"}
-    ${s.url ? `<a class="tix solid" href="${esc(s.url)}" target="_blank" rel="noopener" aria-label="See tickets on ${esc(s.provider)}, opens in a new tab">See tickets</a>` : ""}</div></article>`;
+    ${safeUrl(s.url) ? `<a class="tix solid" href="${esc(s.url)}" target="_blank" rel="noopener" aria-label="See tickets on ${esc(s.provider)}, opens in a new tab">See tickets</a>` : ""}</div></article>`;
 }
 
 function syncSaveMain() {
@@ -211,11 +219,13 @@ function openEvent(ev, scroll = true) {
   $("#marketSources").innerHTML = ev.sources.map((s) => ticketHTML(ev, s, h)).join("");
   const only = ev.sources.length === 1 ? ev.sources[0].provider : null;
   $("#pricesNote").textContent = hasPrice(ev)
-    ? "Prices are the lowest published by each seller when SeatScout checked. Fees and taxes are not included and can change at checkout."
+    ? "Prices are the lowest published by each seller when SeatScout checked. Sellers don’t say whether fees and taxes are included, so the total can change at checkout."
     : only === "SeatGeek" ? "SeatScout won’t guess a price; follow the link to see current prices on the seller’s site."
     : "Ticketmaster often doesn’t share prices through its public API. SeatScout won’t guess; follow the link to see current prices on the seller’s site.";
   loadHistory(ev);
-  renderRail();
+  // Mark the open event in place, so the list keeps its scroll position and keyboard focus.
+  $$("#eventRail [data-open]").forEach((b) => b.closest("li, tr").classList.toggle("open", state.events[+b.dataset.open] === ev));
+  say("open", { first: !scroll });
   if (scroll) { $("#market").scrollIntoView({ block: "start" }); $("#marketTitle").focus({ preventScroll: true }); }
 }
 
@@ -235,7 +245,7 @@ async function loadHistory(ev) {
   const hours = new Set(snaps.map((s) => s.recorded_at.slice(0, 13)));
   if (hours.size < 2) {
     if (!hasPrice(ev) && !snaps.length) historyNote("No seller has published a price yet.", "A history chart appears once a seller publishes prices for this event.");
-    else historyNote(snaps.length ? "First price recorded " + new Date(snaps[0].recorded_at).toLocaleDateString("en-CA", { month: "short", day: "numeric" }) + "." : "Tracking starts now.", "SeatScout records published prices every hour. The chart fills in as real observations come in; nothing is back-filled or estimated.");
+    else historyNote(snaps.length ? "First price recorded " + new Date(snaps[0].recorded_at).toLocaleDateString("en-CA", { month: "short", day: "numeric" }) + "." : "Tracking starts now.", "SeatScout records published prices several times a day. The chart fills in as real observations come in; nothing is back-filled or estimated.");
     return;
   }
   chartData = snaps;
@@ -315,14 +325,15 @@ function renderSaved() {
   $("#savedCount").textContent = saved.size;
   const today = new Date().toLocaleDateString("en-CA");
   $("#savedItems").innerHTML = saved.size ? [...saved.values()].map((e) => `<li><strong>${esc(e.title)}</strong><time datetime="${esc(e.date)}">${esc(niceDate(e.date, e.local_time))}</time><br>${esc(e.venue)}${e.date && e.date < today ? "<br>This date has passed." : ""}
-    <div>${e.url ? `<a href="${esc(e.url)}" target="_blank" rel="noopener">See tickets</a>` : ""}<button type="button" data-remove="${esc(e.key)}" aria-label="Remove ${esc(e.title)}">Remove</button></div></li>`).join("")
+    <div>${safeUrl(e.url) ? `<a href="${esc(e.url)}" target="_blank" rel="noopener">See tickets</a>` : ""}<button type="button" data-remove="${esc(e.key)}" aria-label="Remove ${esc(e.title)}">Remove</button></div></li>`).join("")
     : '<li class="empty">Tap the heart on an event to save it here.</li>';
 }
-function setSaved(ev, on) {
+function setSaved(ev, on, from) {
   if (on) saved.set(ev.event_key, { key: ev.event_key, title: ev.title, date: ev.date, local_time: ev.local_time, venue: ev.venue, url: (ev.sources[0] || {}).url });
   else saved.delete(ev.event_key);
   toast(persist() ? (on ? "Saved on this device" : "Removed from saved") : "Saved for now, but this browser is blocking storage");
   syncHearts();
+  if (on && from) say("saved", { from });
 }
 // Update hearts in place so keyboard focus stays on the button that was pressed.
 function syncHearts() {
@@ -337,7 +348,7 @@ function setRailHeading() {
 }
 function setCategory(c) { state.category = c; $$(".tabs button").forEach((x) => { const on = x.dataset.category === c; x.classList.toggle("active", on); x.setAttribute("aria-pressed", on); }); }
 function setWhen(w) { state.when = w; $("#whenSelect").value = w; }
-function syncUrl() { const p = new URLSearchParams(); if (state.query) p.set("q", state.query); if (state.city !== "Toronto") p.set("city", state.city); history.replaceState(null, "", p.toString() ? "?" + p : location.pathname); }
+function syncUrl() { const p = new URLSearchParams(); if (state.query) p.set("q", state.query); if (state.city !== "Toronto") p.set("city", state.city); if (state.category !== "All") p.set("category", state.category); if (state.when !== "all") p.set("when", state.when); history.replaceState(null, "", p.toString() ? "?" + p : location.pathname); }
 
 $("#searchForm").addEventListener("submit", (e) => {
   e.preventDefault();
@@ -346,18 +357,18 @@ $("#searchForm").addEventListener("submit", (e) => {
   $("#discover").scrollIntoView();
 });
 $("#clearSearch").addEventListener("click", () => { state.query = ""; $("#searchInput").value = ""; syncUrl(); setRailHeading(); load(); });
-$("#whenSelect").addEventListener("change", (e) => { state.when = e.target.value; if (state.events.length) renderRail(); });
-$$(".tabs button").forEach((b) => b.addEventListener("click", () => { setCategory(b.dataset.category); if (state.query) { if (state.events.length) renderRail(); } else load(); }));
+$("#whenSelect").addEventListener("change", (e) => { state.when = e.target.value; syncUrl(); if (state.events.length) renderRail(); });
+$$(".tabs button").forEach((b) => b.addEventListener("click", () => { setCategory(b.dataset.category); syncUrl(); if (state.query) { if (state.events.length) renderRail(); } else load(); }));
 $("#eventRail").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
-  if (b.dataset.save) { const ev = state.events[+b.dataset.save]; setSaved(ev, !saved.has(ev.event_key)); }
+  if (b.dataset.save) { const ev = state.events[+b.dataset.save]; setSaved(ev, !saved.has(ev.event_key), b); }
   else if (b.dataset.open) openEvent(state.events[+b.dataset.open]);
   else if (b.dataset.action === "retry") load();
-  else if (b.dataset.action === "reset") { setWhen("all"); if (state.query) { setCategory("All"); renderRail(); } else renderRail(); }
-  else if (b.dataset.action === "more") { state.showAll = true; renderRail(); $$(".programme [data-open]")[ROWS]?.focus(); }
+  else if (b.dataset.action === "reset") { setWhen("all"); if (state.query) setCategory("All"); syncUrl(); renderRail(); }
+  else if (b.dataset.action === "more") { const first = state.rows; state.rows += MORE; renderRail(false); $$(".programme [data-open]")[first]?.focus(); }
 });
 $("#signNext").addEventListener("click", (e) => openEvent(state.events[+e.currentTarget.dataset.open]));
-$("#saveMarket").addEventListener("click", () => state.active && setSaved(state.active, !saved.has(state.active.event_key)));
+$("#saveMarket").addEventListener("click", (e) => state.active && setSaved(state.active, !saved.has(state.active.event_key), e.currentTarget));
 $("#savedItems").addEventListener("click", (e) => {
   const b = e.target.closest("[data-remove]"); if (!b) return;
   saved.delete(b.dataset.remove); persist(); syncHearts(); toast("Removed from saved"); $("#saved").focus({ preventScroll: true });
@@ -365,9 +376,20 @@ $("#savedItems").addEventListener("click", (e) => {
 // Compare and Price history point at the open event; with none open, go to the list.
 $$('.masthead nav a[href="#market"], .masthead nav a[href="#history"]').forEach((a) => a.addEventListener("click", (e) => { if ($("#market").hidden) { e.preventDefault(); $("#discover").scrollIntoView(); } }));
 
+// A photo that fails to load falls back to plain ticket stock.
+document.addEventListener("error", (e) => {
+  const img = e.target;
+  if (!(img instanceof HTMLImageElement)) return;
+  if (img.id === "marketImage") img.hidden = true;
+  else if (img.id === "seatmapImage") $("#seatmapFigure").hidden = true;
+  else { const art = img.closest(".stub-art"); if (art) { art.className = "stub-art type"; art.textContent = "SeatScout"; } }
+}, true);
+
 (function init() {
   const p = new URLSearchParams(location.search);
-  state.query = (p.get("q") || "").trim(); state.city = p.get("city") || "Toronto";
+  state.query = (p.get("q") || "").trim(); state.city = (p.get("city") || "Toronto").slice(0, 80);
+  if ($$(".tabs button").some((b) => b.dataset.category === p.get("category"))) setCategory(p.get("category"));
+  if (["7", "30"].includes(p.get("when"))) setWhen(p.get("when"));
   $("#searchInput").value = state.query;
   if (![...$("#citySelect").options].some((o) => o.value === state.city)) $("#citySelect").add(new Option(state.city));
   $("#citySelect").value = state.city;

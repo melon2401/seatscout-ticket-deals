@@ -1,13 +1,70 @@
 from __future__ import annotations
 
+import asyncio
+import logging
 import os
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 
 import httpx
 
-from .http import TTLCache, get_json
+from .http import ProviderError, TTLCache, get_json
+from .limits import DailyBudget
+
+logger = logging.getLogger("seatscout.providers")
 
 search_cache = TTLCache(ttl_seconds=float(os.getenv("SEARCH_CACHE_SECONDS", "300")))
+# Ticketmaster allows 5,000 requests a day. The price collector needs a few hundred of them.
+daily_budgets = {
+    "Ticketmaster": DailyBudget(int(os.getenv("TICKETMASTER_DAILY_BUDGET", "4000"))),
+    "SeatGeek": DailyBudget(int(os.getenv("SEATGEEK_DAILY_BUDGET", "4000"))),
+}
+_in_flight: dict[tuple, asyncio.Task] = {}
+PAGE_SIZE = 100
+
+
+async def cached_fetch(provider: str, cache_key: tuple, load) -> list[dict]:
+    """Serve from cache, and let simultaneous identical searches share one upstream request."""
+    cached = search_cache.get(cache_key)
+    if cached is not None:
+        return cached
+    loop_key = (id(asyncio.get_running_loop()), *cache_key)
+    task = _in_flight.get(loop_key)
+    if task is None:
+        async def run() -> list[dict]:
+            if not daily_budgets[provider].spend():
+                raise ProviderError(provider, "daily_limit")
+            results = await load()
+            search_cache.set(cache_key, results)
+            return results
+
+        task = asyncio.create_task(run())
+        _in_flight[loop_key] = task
+        task.add_done_callback(lambda _: _in_flight.pop(loop_key, None))
+    # One visitor closing the tab must not cancel the request for the others.
+    return await asyncio.shield(task)
+
+
+def published(amount) -> float | None:
+    """Sellers send 0 as a placeholder. Only a positive number is a published price."""
+    return amount if isinstance(amount, (int, float)) and amount > 0 else None
+
+
+def upcoming(events: list[dict]) -> list[dict]:
+    """Drop season passes and runs dated in the past. Twelve hours of slack covers every time zone."""
+    today = (datetime.now(timezone.utc) - timedelta(hours=12)).date().isoformat()
+    return [event for event in events if not event["date"] or event["date"] >= today]
+
+
+def parse_each(provider: str, records: list, parse_one) -> list[dict]:
+    """One malformed record is skipped instead of losing the whole response."""
+    out = []
+    for record in records or []:
+        try:
+            out.append(parse_one(record))
+        except (KeyError, TypeError, AttributeError, IndexError, ValueError) as exc:
+            logger.warning("%s record skipped (%s)", provider, type(exc).__name__)
+    return out
 
 
 @dataclass
@@ -29,16 +86,17 @@ class TicketmasterProvider:
     async def _fetch(self, cache_key: tuple, params: dict) -> list[dict]:
         if not self.api_key:
             return []
-        cached = search_cache.get(cache_key)
-        if cached is not None:
-            return cached
-        payload = await get_json(self.name, f"{self.base_url}/events.json", {"apikey": self.api_key, **params}, transport=self.transport)
-        results = self._parse(payload)
-        search_cache.set(cache_key, results)
-        return results
+
+        async def load() -> list[dict]:
+            # Shows that began over three hours ago are no longer useful.
+            since = (datetime.now(timezone.utc) - timedelta(hours=3)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            query = {"apikey": self.api_key, "startDateTime": since, **params}
+            return upcoming(self._parse(await get_json(self.name, f"{self.base_url}/events.json", query, transport=self.transport)))
+
+        return await cached_fetch(self.name, cache_key, load)
 
     async def search(self, query: str, city: str | None = None) -> list[dict]:
-        params = {"keyword": query, "size": 20, "sort": "date,asc"}
+        params = {"keyword": query, "size": PAGE_SIZE, "sort": "date,asc"}
         if city:
             params["city"] = city
         return await self._fetch((self.name, "search", query.casefold().strip(), (city or "").casefold().strip()), params)
@@ -46,7 +104,7 @@ class TicketmasterProvider:
     async def discover(self, city: str, segment: str | None = None) -> list[dict]:
         """Upcoming events in a city, soonest first. segment is a Ticketmaster segment name
         (Music, Sports, Arts & Theatre)."""
-        params = {"city": city, "size": 24, "sort": "date,asc"}
+        params = {"city": city, "size": PAGE_SIZE, "sort": "date,asc"}
         if segment:
             params["classificationName"] = segment
         return await self._fetch((self.name, "discover", city.casefold(), (segment or "").casefold()), params)
@@ -61,35 +119,37 @@ class TicketmasterProvider:
 
     @classmethod
     def _parse(cls, payload: dict) -> list[dict]:
-        out = []
-        for event in payload.get("_embedded", {}).get("events", []):
-            start = event.get("dates", {}).get("start", {})
-            venue = event.get("_embedded", {}).get("venues", [{}])[0]
-            ranges = [price for price in event.get("priceRanges", []) if price.get("min") is not None]
-            classification = (event.get("classifications") or [{}])[0]
-            out.append({
-                "slug": event["id"],
-                "provider_event_id": event["id"],
-                "artist": event["name"],
-                "city": venue.get("city", {}).get("name", ""),
-                "date": start.get("localDate", ""),
-                "local_time": (start.get("localTime") or "")[:5] if not start.get("timeTBA") else "",
-                "venue": venue.get("name", ""),
-                "category": classification.get("segment", {}).get("name") or "Live event",
-                "genre": classification.get("genre", {}).get("name"),
-                "status": event.get("dates", {}).get("status", {}).get("code"),
-                "image": cls._image(event.get("images", [])),
-                "seatmap": event.get("seatmap", {}).get("staticUrl"),
-                "low": min((price["min"] for price in ranges), default=None),
-                "high": max((price.get("max") for price in ranges if price.get("max") is not None), default=None),
-                "currency": next((price.get("currency") for price in ranges if price.get("currency")), None),
-                "listing_count": None,
-                "fees_included": "unknown",
-                "url": event.get("url"),
-                "source": "Ticketmaster",
-                "price_type": "live_official",
-            })
-        return out
+        return parse_each(cls.name, (payload.get("_embedded") or {}).get("events"), cls._parse_event)
+
+    @classmethod
+    def _parse_event(cls, event: dict) -> dict:
+        dates = event.get("dates") or {}
+        start = dates.get("start") or {}
+        venue = ((event.get("_embedded") or {}).get("venues") or [{}])[0]
+        ranges = [price for price in event.get("priceRanges") or [] if published(price.get("min"))]
+        classification = (event.get("classifications") or [{}])[0]
+        return {
+            "slug": event["id"],
+            "provider_event_id": event["id"],
+            "artist": event["name"],
+            "city": (venue.get("city") or {}).get("name", ""),
+            "date": start.get("localDate") or "",
+            "local_time": (start.get("localTime") or "")[:5] if not start.get("timeTBA") else "",
+            "venue": venue.get("name") or "",
+            "category": (classification.get("segment") or {}).get("name") or "Live event",
+            "genre": (classification.get("genre") or {}).get("name"),
+            "status": (dates.get("status") or {}).get("code"),
+            "image": cls._image(event.get("images") or []),
+            "seatmap": (event.get("seatmap") or {}).get("staticUrl"),
+            "low": min((price["min"] for price in ranges), default=None),
+            "high": max((price["max"] for price in ranges if published(price.get("max"))), default=None),
+            "currency": next((price.get("currency") for price in ranges if price.get("currency")), None),
+            "listing_count": None,
+            "fees_included": "unknown",
+            "url": event.get("url"),
+            "source": "Ticketmaster",
+            "price_type": "live_official",
+        }
 
 
 class SeatGeekProvider:
@@ -102,57 +162,59 @@ class SeatGeekProvider:
     async def _fetch(self, cache_key: tuple, params: dict) -> list[dict]:
         if not self.client_id:
             return []
-        cached = search_cache.get(cache_key)
-        if cached is not None:
-            return cached
-        payload = await get_json(self.name, "https://api.seatgeek.com/2/events", {"client_id": self.client_id, **params}, transport=self.transport)
-        results = self._parse(payload)
-        search_cache.set(cache_key, results)
-        return results
+
+        async def load() -> list[dict]:
+            query = {"client_id": self.client_id, **params}
+            return upcoming(self._parse(await get_json(self.name, "https://api.seatgeek.com/2/events", query, transport=self.transport)))
+
+        return await cached_fetch(self.name, cache_key, load)
 
     async def search(self, query: str, city: str | None = None) -> list[dict]:
-        params = {"q": query, "per_page": 20, "sort": "datetime_local.asc"}
+        params = {"q": query, "per_page": PAGE_SIZE, "sort": "datetime_local.asc"}
         if city:
             params["venue.city"] = city
         return await self._fetch((self.name, "search", query.casefold().strip(), (city or "").casefold().strip()), params)
 
     async def discover(self, city: str, segment: str | None = None) -> list[dict]:
         taxonomy = {"Music": "concert", "Sports": "sports", "Arts & Theatre": "theater"}.get(segment or "")
-        params = {"venue.city": city, "per_page": 24, "sort": "datetime_local.asc"}
+        params = {"venue.city": city, "per_page": PAGE_SIZE, "sort": "datetime_local.asc"}
         if taxonomy:
             params["taxonomies.name"] = taxonomy
         return await self._fetch((self.name, "discover", city.casefold(), (segment or "").casefold()), params)
 
+    @classmethod
+    def _parse(cls, payload: dict) -> list[dict]:
+        return parse_each(cls.name, payload.get("events"), cls._parse_event)
+
     @staticmethod
-    def _parse(payload: dict) -> list[dict]:
-        out = []
-        for event in payload.get("events", []):
-            stats = event.get("stats") or {}
-            performers = event.get("performers") or [{}]
-            out.append({
-                "slug": f"sg-{event['id']}",
-                "provider_event_id": str(event["id"]),
-                "artist": event["title"],
-                "city": event.get("venue", {}).get("city", ""),
-                "date": event.get("datetime_local", "")[:10],
-                "local_time": event.get("datetime_local", "")[11:16] if not event.get("time_tbd") else "",
-                "venue": event.get("venue", {}).get("name", ""),
-                "category": (event.get("type") or "Live event").replace("_", " ").title(),
-                "genre": None,
-                "status": None,
-                "image": performers[0].get("image"),
-                "seatmap": None,
-                "low": stats.get("lowest_price"),
-                "high": stats.get("highest_price"),
-                "average": stats.get("average_price"),
-                "currency": None,
-                "listing_count": stats.get("listing_count"),
-                "fees_included": "unknown",
-                "url": event.get("url"),
-                "source": "SeatGeek",
-                "price_type": "live_resale",
-            })
-        return out
+    def _parse_event(event: dict) -> dict:
+        stats = event.get("stats") or {}
+        performers = event.get("performers") or [{}]
+        venue = event.get("venue") or {}
+        starts = event.get("datetime_local") or ""
+        return {
+            "slug": f"sg-{event['id']}",
+            "provider_event_id": str(event["id"]),
+            "artist": event["title"],
+            "city": venue.get("city") or "",
+            "date": starts[:10],
+            "local_time": starts[11:16] if not event.get("time_tbd") else "",
+            "venue": venue.get("name") or "",
+            "category": (event.get("type") or "Live event").replace("_", " ").title(),
+            "genre": None,
+            "status": None,
+            "image": performers[0].get("image"),
+            "seatmap": None,
+            "low": published(stats.get("lowest_price")),
+            "high": published(stats.get("highest_price")),
+            "average": published(stats.get("average_price")),
+            "currency": None,
+            "listing_count": stats.get("listing_count"),
+            "fees_included": "unknown",
+            "url": event.get("url"),
+            "source": "SeatGeek",
+            "price_type": "live_resale",
+        }
 
 
 def provider_statuses() -> list[ProviderStatus]:

@@ -20,4 +20,4 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - name: Run unit tests (no network, no secrets)
-        run: python -m unittest -v tests.test_app tests.test_providers
+        run: python -m unittest -v tests.test_app tests.test_providers tests.test_hardening

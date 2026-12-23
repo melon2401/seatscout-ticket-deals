@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -37,6 +37,10 @@ def init_db() -> None:
     metadata.create_all(engine)
 
 
+# Page views reuse cached results, so an unchanged price is stored at most once in this window.
+REPEAT_WINDOW = timedelta(minutes=45)
+
+
 def save_event_snapshots(events: list[dict]) -> int:
     now = datetime.now(timezone.utc)
     rows = []
@@ -48,12 +52,22 @@ def save_event_snapshots(events: list[dict]) -> int:
             "event_key": str(event.get("slug") or event.get("artist", "unknown")).lower(),
             "event_name": event.get("artist", "Unknown event"),
             "provider": event.get("source", "SeatScout"),
-            "price_type": event.get("price_type", "estimated"),
+            "price_type": event.get("price_type", "unknown"),
             "price": float(price),
             "recorded_at": now,
         })
-    if rows:
-        with engine.begin() as connection:
+    if not rows:
+        return 0
+    with engine.begin() as connection:
+        recent = connection.execute(
+            select(price_snapshots.c.event_key, price_snapshots.c.provider, price_snapshots.c.price)
+            .where(price_snapshots.c.event_key.in_({row["event_key"] for row in rows}))
+            .where(price_snapshots.c.recorded_at > now - REPEAT_WINDOW)
+            .order_by(price_snapshots.c.recorded_at)
+        ).all()
+        latest = {(key, provider): price for key, provider, price in recent}
+        rows = [row for row in rows if latest.get((row["event_key"], row["provider"])) != row["price"]]
+        if rows:
             connection.execute(price_snapshots.insert(), rows)
     return len(rows)
 
