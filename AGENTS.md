@@ -25,7 +25,7 @@ A ticket price comparison site (Toronto edition) with a vintage box-office desig
 
 - Never commit secrets. `.env` is gitignored. Production values live in Render and GitHub secrets.
 - Never show estimated, demo or placeholder prices. `price_type` is `live_official` (Ticketmaster) or `live_resale` (SeatGeek). Ticketmaster sends 0 as a placeholder; it is not a price.
-- Design: wine, cream and gold only, ticket-shaped buttons, Antonio/Bevan/Share Tech Mono. The owner rejected pill buttons, Fraunces and extra colours.
+- Design: wine, cream and gold only, ticket-shaped buttons, Antonio/Bevan/Share Tech Mono. The owner rejected pill buttons, Fraunces, extra colours and anything that hangs from or follows the cursor.
 - `static/motion.js` is decoration only. The site must work without it, with reduced motion and on touch screens.
 - The Content Security Policy in `app/main.py` blocks inline scripts. Pass data through `data-` attributes.
 - Stay on free tiers. Ticketmaster's free quota is 5,000 requests a day.

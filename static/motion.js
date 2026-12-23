@@ -22,7 +22,6 @@
   addEventListener("resize", queueSpy);
   document.addEventListener("seatscout:open", queueSpy);
 
-  const toggle = $("#charmToggle");
   if (calm) return;
 
   /* Sections ease in the first time they are reached. */
@@ -118,67 +117,4 @@
       c.animate([{ transform: `translate(${x}px, ${y}px)`, opacity: 1 }, { transform: `translate(${x + Math.cos(a) * far}px, ${y + Math.sin(a) * far}px)`, opacity: 1, offset: 0.45 }, { transform: `translate(${x + Math.cos(a) * far * 1.2}px, ${y + Math.sin(a) * far + 34}px)`, opacity: 0 }], { duration: 620, easing: "cubic-bezier(.15,.7,.4,1)" }).finished.catch(() => {}).then(() => c.remove());
     }
   });
-
-  /* A ticket hangs from the pointer on a string. The real pointer is left alone. */
-  const charm = document.createElement("div");
-  charm.className = "charm"; charm.setAttribute("aria-hidden", "true");
-  charm.innerHTML = '<svg><path/></svg><span><b>Admit one</b></span>';
-  document.body.append(charm);
-  const thread = charm.querySelector("path"), tag = charm.querySelector("span"), word = charm.querySelector("b");
-  const N = 6, LEN = 6, STEP = 1000 / 120;
-  let rope = null, hand = { x: 0, y: 0 }, tilt = 0, last = 0, debt = 0, swinging = 0, idle = 0, enabled = true;
-  try { enabled = localStorage.getItem("seatscout-charm") !== "off"; } catch {}
-
-  function label(el) {
-    if (!el || el.closest("input, select, textarea, #priceChart")) return null;
-    const heart = el.closest("[data-save], #saveMarket");
-    if (heart) return heart.getAttribute("aria-pressed") === "true" ? "Saved" : "Save me";
-    if (el.closest("[data-remove]")) return "Remove";
-    if (el.closest('[type="submit"]')) return "Search";
-    if (el.closest('a[target="_blank"]')) return "To seller";
-    if (el.closest("[data-open], .stub, .programme tbody tr")) return "Open";
-    if (el.closest(".tabs button")) return "Pick me";
-    if (el.closest("button, a")) return "Go";
-    return "Admit one";
-  }
-  function step() {
-    for (let i = 1; i < N; i++) { const p = rope[i], vx = (p.x - p.px) * 0.975, vy = (p.y - p.py) * 0.975; p.px = p.x; p.py = p.y; p.x += vx; p.y += vy + (i === N - 1 ? 0.2 : 0.12); }
-    rope[0].x = hand.x; rope[0].y = hand.y;
-    for (let k = 0; k < 8; k++) for (let i = 1; i < N; i++) {
-      const a = rope[i - 1], b = rope[i], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, off = (d - LEN) / d, share = i === 1 ? 1 : 0.5;
-      b.x -= dx * off * share; b.y -= dy * off * share;
-      if (i > 1) { a.x += dx * off * 0.5; a.y += dy * off * 0.5; }
-    }
-  }
-  function swing(now) {
-    // The first frame always moves: its timestamp can be earlier than the pointer event that asked for it.
-    debt = last ? Math.min(debt + Math.max(0, now - last), 60) : STEP; last = now;
-    while (debt >= STEP) { step(); debt -= STEP; }
-    const end = rope[N - 1], before = rope[N - 3], want = clamp(Math.atan2(end.x - before.x, end.y - before.y) * -57.3, -75, 75);
-    tilt += (want - tilt) * 0.25;
-    thread.setAttribute("d", "M" + rope.map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join("L"));
-    tag.style.transform = `translate(${end.x}px, ${end.y}px) translateX(-50%) rotate(${tilt.toFixed(2)}deg)`;
-    const speed = rope.reduce((sum, p) => sum + Math.abs(p.x - p.px) + Math.abs(p.y - p.py), 0);
-    swinging = speed > 0.15 || Math.abs(want - tilt) > 0.2 || Math.hypot(hand.x - rope[0].x, hand.y - rope[0].y) > 0.5 ? requestAnimationFrame(swing) : 0;
-  }
-  function show(on) { charm.classList.toggle("on", on); }
-  document.addEventListener("pointermove", (e) => {
-    if (!enabled || e.pointerType !== "mouse") return;
-    hand = { x: e.clientX + 5, y: e.clientY + 15 };
-    if (!rope || !charm.classList.contains("on")) rope = Array.from({ length: N }, (_, i) => ({ x: hand.x, y: hand.y + i * LEN, px: hand.x, py: hand.y + i * LEN }));
-    const text = label(e.target instanceof Element ? e.target : null);
-    if (text && word.textContent !== text) word.textContent = text;
-    charm.classList.toggle("small", !!text && text === "Open" && !e.target.closest(".stub"));
-    show(!!text);
-    clearTimeout(idle); idle = setTimeout(() => show(false), 2200); // never sits on top of what you are reading
-    if (!swinging) { last = 0; debt = 0; swinging = requestAnimationFrame(swing); }
-  }, { passive: true });
-  document.documentElement.addEventListener("pointerleave", () => show(false));
-  document.addEventListener("seatscout:saved", () => { word.textContent = "Saved"; });
-
-  if (toggle) {
-    const say = () => { toggle.textContent = enabled ? "Hide the cursor ticket" : "Show the cursor ticket"; };
-    toggle.hidden = false; say();
-    toggle.addEventListener("click", () => { enabled = !enabled; try { localStorage.setItem("seatscout-charm", enabled ? "on" : "off"); } catch {} if (!enabled) show(false); say(); });
-  }
 })();

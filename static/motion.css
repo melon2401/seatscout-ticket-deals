@@ -69,18 +69,10 @@
   .ticket:hover .stamp { transform: rotate(-7deg) scale(1.06); }
 }
 
-.charm, .chad, .flying-ticket { position: fixed; top: 0; left: 0; z-index: 60; pointer-events: none; }
-.charm { opacity: 0; transition: opacity .2s; }
-.charm.on { opacity: 1; }
-.charm svg { position: absolute; width: 1px; height: 1px; overflow: visible; }
-.charm path { fill: none; stroke: var(--wine2); stroke-width: 1.5; }
-.charm span { position: absolute; top: 0; left: 0; transform-origin: 50% 0; filter: drop-shadow(0 1px 0 var(--wine2)) drop-shadow(1px 0 0 var(--wine2)) drop-shadow(-1px 0 0 var(--wine2)) drop-shadow(0 -1px 0 var(--wine2)); }
-.charm b { display: block; padding: 5px 11px 6px; background: var(--gold-stock); color: var(--wine2); font: 700 11px/1 var(--display); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; mask: radial-gradient(circle 2px at 0 50%, #0000 96%, #000) 0 0 / 51% 6px no-repeat round, radial-gradient(circle 2px at 100% 50%, #0000 96%, #000) 100% 0 / 51% 6px no-repeat round; }
-.charm.small b { padding: 3px 9px 4px; font-size: 10px; }
+.chad, .flying-ticket { position: fixed; top: 0; left: 0; z-index: 60; pointer-events: none; }
 .chad { width: 6px; height: 6px; border-radius: 50%; }
 .flying-ticket { width: 34px; height: 18px; background: var(--gold); mask: var(--perf-l), var(--perf-r); mask-composite: intersect; }
 @media print { .reveal { opacity: 1 !important; transform: none !important; } }
-.site-foot .text-button { margin-left: 14px; padding: 0; font-size: 13px; }
 
 /* Privacy and not-found pages */
 .page { width: min(760px, calc(100% - 40px)); margin: 28px auto 60px; }
