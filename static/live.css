@@ -108,6 +108,11 @@
 .ticket-stub .tix:focus-visible { outline-color: var(--ink); }
 .fine { max-width: 78ch; margin-top: 10px; color: var(--muted); font-size: 13px; }
 
+/* Resale searches */
+.resale { margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--ink); }
+.resale h4 { margin: 0; font: 700 20px/1.2 var(--display); text-transform: uppercase; }
+.resale > div { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 10px; }
+
 /* Price history */
 .history { padding-top: 16px; border-top: 1px solid var(--ink); }
 .history-state { margin-top: 8px; }
