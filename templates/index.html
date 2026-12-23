@@ -4,78 +4,116 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Real upcoming events and real published ticket prices across Ticketmaster and SeatGeek, with price history recorded over time.">
+  <meta name="theme-color" content="#f3e8d0">
   <title>SeatScout — Real ticket prices, in context</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%238f1f25' d='M2 7h28v6a3 3 0 0 0 0 6v6H2v-6a3 3 0 0 0 0-6z'/%3E%3Cpath stroke='%23fff8e9' stroke-width='2' stroke-dasharray='3 2' d='M21 8v16'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,900&family=Libre+Franklin:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Antonio:wght@400..700&family=Bevan&family=Libre+Franklin:wght@400..800&family=Share+Tech+Mono&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/app.css">
   <link rel="stylesheet" href="/static/live.css">
 </head>
 <body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="heart" viewBox="0 0 24 24"><path d="M12 20.3 4.6 13a4.9 4.9 0 0 1 0-7 4.9 4.9 0 0 1 7 0l.4.5.4-.5a4.9 4.9 0 0 1 7 0 4.9 4.9 0 0 1 0 7z"/></symbol></svg>
+  <a class="skip" href="#discover">Skip to events</a>
+
   <header class="masthead">
     <a class="wordmark" href="#top" aria-label="SeatScout home">SeatScout</a>
     <nav aria-label="Primary navigation">
-      <a href="#discover">Events</a><a href="#market">Compare</a><a href="#about">How it works</a>
-      <button class="nav-pill" id="savedButton">♡ Saved <b id="savedCount">0</b></button>
+      <a class="tix active" href="#discover">Events</a>
+      <a class="tix" href="#market">Compare</a>
+      <a class="tix wide-only" href="#history">Price history</a>
+      <a class="tix" href="#about">How it works</a>
+      <a class="tix" href="#saved"><svg class="heart" aria-hidden="true"><use href="#heart"/></svg>Saved <b id="savedCount">0</b></a>
     </nav>
   </header>
 
   <main id="top">
     <section class="hero frame">
-      <div class="hero-copy"><span class="burst">✦</span><p class="edition">PRICE DESK · <span id="editionCity">TORONTO</span> EDITION</p><h1>Real events.<br><em>Real prices. Nothing made up.</em></h1><p>Live listings from Ticketmaster and SeatGeek, the same show matched across sellers, and price history SeatScout records itself.</p></div>
-      <div class="marquee" aria-hidden="true"><span>BOX</span><span>OFFICE</span><i>★</i></div>
-      <form class="search-console" id="searchForm">
-        <label><span>EVENT, ARTIST, TEAM OR VENUE</span><input id="searchInput" name="q" placeholder="Raptors, Massey Hall, Hamilton…" autocomplete="off"></label>
-        <label><span>CITY</span><select id="citySelect" name="city"><option>Toronto</option><option>Montreal</option><option>Vancouver</option><option>Calgary</option><option>Ottawa</option><option>New York</option><option>Los Angeles</option><option>Chicago</option></select></label>
-        <label><span>WHEN</span><select id="whenSelect"><option value="all">Any date</option><option value="7">Next 7 days</option><option value="30">Next 30 days</option></select></label>
-        <button type="submit">Search →</button>
+      <div class="hero-copy">
+        <h1>Real events. <br>Real prices. Nothing made up.</h1>
+        <p>Live listings from Ticketmaster and SeatGeek, the same show matched across sellers, and price history SeatScout records itself.</p>
+      </div>
+      <div class="sign">
+        <b>Box Office</b>
+        <span id="signCity">Toronto</span>
+        <button type="button" id="signNext" hidden><small>Next up</small><strong id="signTitle"></strong><time id="signWhen"></time></button>
+      </div>
+      <form class="search-console" id="searchForm" role="search">
+        <label class="field-q"><span>Event, artist, team or venue</span><input id="searchInput" name="q" type="search" placeholder="Raptors, Massey Hall, Hamilton…" autocomplete="off" maxlength="120"></label>
+        <label><span>City</span><select id="citySelect" name="city"><option>Toronto</option><option>Montreal</option><option>Vancouver</option><option>Calgary</option><option>Ottawa</option><option>New York</option><option>Los Angeles</option><option>Chicago</option></select></label>
+        <label><span>When</span><select id="whenSelect"><option value="all">Any date</option><option value="7">Next 7 days</option><option value="30">Next 30 days</option></select></label>
+        <button type="submit" class="tix solid">Search tickets</button>
       </form>
     </section>
 
-    <section class="discover section" id="discover">
-      <div class="section-heading"><div><span class="label" id="railLabel">LIVE FROM TICKETMASTER</span><h2 id="railTitle">Coming up in Toronto</h2></div><div class="tabs" role="tablist"><button class="active" data-category="All">All</button><button data-category="Music">Music</button><button data-category="Sports">Sports</button><button data-category="Arts &amp; Theatre">Arts &amp; Theatre</button></div></div>
-      <div class="search-summary" id="searchSummary" hidden aria-live="polite"></div>
-      <div class="data-status" id="dataStatus" role="status"></div>
-      <div class="event-rail live-rail" id="eventRail" aria-busy="true"></div>
+    <section class="discover section" id="discover" aria-labelledby="railTitle">
+      <div class="section-heading">
+        <h2 class="plate" id="railTitle">Coming up in Toronto</h2>
+        <button type="button" class="text-button" id="clearSearch" hidden>Clear search</button>
+        <div class="tabs" role="group" aria-label="Filter by category">
+          <button type="button" class="tix active" aria-pressed="true" data-category="All">All</button>
+          <button type="button" class="tix" aria-pressed="false" data-category="Music">Music</button>
+          <button type="button" class="tix" aria-pressed="false" data-category="Sports">Sports</button>
+          <button type="button" class="tix" aria-pressed="false" data-category="Arts &amp; Theatre">Arts &amp; Theatre</button>
+        </div>
+      </div>
+      <p class="data-status" id="dataStatus" role="status"></p>
+      <div id="eventRail" aria-busy="true"></div>
     </section>
 
-    <section class="market frame" id="market" hidden>
-      <header class="event-header"><div><span class="label light" id="marketLabel">LIVE EVENT</span><h2 id="marketTitle"></h2></div><div class="event-meta"><b id="marketWhen"></b><span id="marketWhere"></span></div><button class="alert-btn" id="saveMarket">♡ Save event</button></header>
+    <section class="market frame" id="market" aria-labelledby="marketTitle" hidden>
+      <header class="event-header">
+        <div>
+          <h2 id="marketTitle" tabindex="-1"></h2>
+          <p><b id="marketWhen"></b><span id="marketWhere"></span><span id="marketStatus"></span></p>
+        </div>
+        <button type="button" class="tix" id="saveMarket" aria-pressed="false"><svg class="heart" aria-hidden="true"><use href="#heart"/></svg><span>Save event</span></button>
+      </header>
       <div class="detail-layout">
-        <aside class="detail-media">
-          <img id="marketImage" alt="" hidden>
-          <figure id="seatmapFigure" hidden><img id="seatmapImage" alt="Venue seat map from Ticketmaster"><figcaption>Seat map published by Ticketmaster</figcaption></figure>
-          <div class="facts" id="marketFacts"></div>
+        <aside class="detail-media" id="marketMedia" aria-label="Photo and seat map">
+          <img id="marketImage" alt="" width="640" height="360" hidden>
+          <figure id="seatmapFigure" hidden><img id="seatmapImage" alt="Venue seat map from Ticketmaster" loading="lazy"><figcaption>Seat map published by Ticketmaster</figcaption></figure>
         </aside>
         <div class="detail-main">
-          <section class="price-desk">
-            <div class="panel-title"><div><span class="label">PRICE DESK</span><h3>Where to buy</h3></div><span id="pricesFetched"></span></div>
-            <div class="sources" id="marketSources"></div>
+          <section aria-labelledby="buyTitle">
+            <div class="panel-title"><h3 class="plate olive" id="buyTitle">Where to buy</h3><span id="pricesFetched"></span></div>
+            <div class="tickets" id="marketSources"></div>
             <p class="fine" id="pricesNote"></p>
           </section>
-          <section class="chart-card" id="history">
-            <div class="panel-title"><div><span class="label">RECORDED BY SEATSCOUT</span><h3>Price history</h3></div></div>
-            <div class="chart-canvas"><svg id="priceChart" viewBox="0 0 760 260" role="img" aria-label="Recorded price history chart"></svg><div id="chartTooltip" class="chart-tooltip" role="status"></div><div id="historyState" class="history-state" hidden role="status"></div></div>
-            <div class="insights" id="historyInsights" hidden><article><span>Recorded lowest</span><strong id="histLow">—</strong></article><article><span>Recorded highest</span><strong id="histHigh">—</strong></article><article><span>Change since first record</span><strong id="histChange">—</strong></article></div>
+          <section class="history" id="history" aria-labelledby="historyTitle">
+            <div class="panel-title"><h3 id="historyTitle">Price history</h3><span>Recorded by SeatScout</span></div>
+            <div class="history-state" id="historyState" role="status"></div>
+            <div id="historyChart" hidden>
+              <div class="chart-canvas"><svg id="priceChart" role="img" tabindex="0"></svg><div id="chartTooltip" class="chart-tooltip" aria-live="polite"></div></div>
+              <dl class="insights"><div><dt>Recorded lowest</dt><dd id="histLow"></dd></div><div><dt>Recorded highest</dt><dd id="histHigh"></dd></div><div id="histChangeCell"><dt>Change since first record</dt><dd id="histChange"></dd></div></dl>
+            </div>
           </section>
         </div>
       </div>
     </section>
 
-    <section class="about section" id="about">
-      <div class="section-heading"><div><span class="label">HOW IT WORKS</span><h2>Honest by design</h2></div></div>
-      <div class="about-grid">
-        <article><b>01</b><h3>Live sources only</h3><p>Every event comes from Ticketmaster’s Discovery API or SeatGeek’s Platform API at the moment you search. Results are cached for five minutes to respect API limits.</p></article>
-        <article><b>02</b><h3>Same show, matched</h3><p>Listings are grouped across sellers only when the city, venue, date and start time match and the titles are at least 82% similar.</p></article>
-        <article><b>03</b><h3>No invented prices</h3><p>If a seller doesn’t publish a price, SeatScout says so and links to the seller. Prices are compared only when they share a currency, and fees are marked as unknown.</p></article>
-        <article><b>04</b><h3>History we recorded</h3><p>A GitHub Actions job stores real published prices every hour in PostgreSQL. Charts show only those recorded observations.</p></article>
-      </div>
+    <section class="about section" id="about" aria-labelledby="aboutTitle">
+      <h2 id="aboutTitle">How it works</h2>
+      <dl>
+        <div><dt>Live sources only</dt><dd>Every event comes from Ticketmaster’s Discovery API or SeatGeek’s Platform API at the moment you search. Results are cached for five minutes to respect API limits.</dd></div>
+        <div><dt>Same show, matched</dt><dd>Listings are grouped across sellers only when the city, venue, date and start time match and the titles are at least 82% similar.</dd></div>
+        <div><dt>No invented prices</dt><dd>If a seller doesn’t publish a price, SeatScout says so and links to the seller. Prices are compared only when they share a currency, and fees are marked as unknown.</dd></div>
+        <div><dt>History we recorded</dt><dd>A GitHub Actions job stores real published prices every hour in PostgreSQL. Charts show only those recorded observations.</dd></div>
+      </dl>
     </section>
 
-    <section class="saved-drawer" id="savedDrawer" aria-live="polite"><div><span class="label light">YOUR TICKET DRAWER</span><h2>Saved events</h2><p>Stored on this device—no account needed.</p></div><div id="savedItems" class="saved-items"><p class="empty">Tap ♡ on an event to save it here.</p></div><button id="closeDrawer">Close</button></section>
+    <section class="saved frame" id="saved" aria-labelledby="savedTitle" tabindex="-1">
+      <div><h2 id="savedTitle">Saved events</h2><p>Stored on this device. No account needed.</p></div>
+      <ul id="savedItems"></ul>
+    </section>
   </main>
-  <footer class="site-foot"><span>SeatScout · built by <a href="https://github.com/melon2401">Avantika Menon</a> · <a href="https://github.com/melon2401/seatscout-ticket-deals">source</a></span><span>Event data © Ticketmaster and SeatGeek. Prices can change at checkout.</span></footer>
-  <div class="toast" id="toast"></div>
+
+  <footer class="site-foot">
+    <p>SeatScout, built by <a href="https://github.com/melon2401">Avantika Menon</a>. <a href="https://github.com/melon2401/seatscout-ticket-deals">Source code</a></p>
+    <p>Event data © Ticketmaster and SeatGeek. Prices can change at checkout.</p>
+  </footer>
+  <div class="toast" id="toast" role="status"></div>
   <script>window.SEATSCOUT_API_BASE={{ api_base|default('')|tojson }};</script>
   <script src="/static/app.js"></script>
 </body>
