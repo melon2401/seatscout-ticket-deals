@@ -11,6 +11,7 @@ _TEST_DB = Path(tempfile.mkdtemp(prefix="seatscout-test-")) / "test.db"
 os.environ["DATABASE_URL"] = f"sqlite:///{_TEST_DB}"
 os.environ["TICKETMASTER_API_KEY"] = ""
 os.environ["SEATGEEK_CLIENT_ID"] = ""
+os.environ["SHOWPASS_ENABLED"] = "0"
 
 from fastapi.testclient import TestClient
 
@@ -32,7 +33,7 @@ class SeatScoutTests(unittest.TestCase):
     def test_provider_status_is_transparent(self):
         payload = self.client.get("/api/providers").json()
         names = {provider["name"] for provider in payload["providers"]}
-        self.assertEqual(names, {"Ticketmaster", "SeatGeek"})
+        self.assertEqual(names, {"Ticketmaster", "SeatGeek", "Showpass"})
 
     def test_search_never_falls_back_to_invented_events(self):
         payload = self.client.get("/api/search", params={"q": "The Weeknd", "city": "Toronto"}).json()

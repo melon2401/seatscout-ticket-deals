@@ -36,7 +36,7 @@ async def get_json(
     """GET a JSON document, retrying timeouts, connection errors, 429 and 5xx with
     exponential backoff. A Retry-After header (in seconds) is honoured up to 5 s."""
     last_reason, last_status = "unknown", None
-    async with httpx.AsyncClient(timeout=timeout, transport=transport) as client:
+    async with httpx.AsyncClient(timeout=timeout, transport=transport, headers={"User-Agent": "SeatScout/0.5"}) as client:
         for attempt in range(attempts):
             try:
                 response = await client.get(url, params=params)

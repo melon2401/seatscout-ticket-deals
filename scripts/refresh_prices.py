@@ -10,7 +10,7 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from app.providers import SeatGeekProvider, TicketmasterProvider
+from app.providers import SeatGeekProvider, ShowpassProvider, TicketmasterProvider
 from app.storage import init_db, save_event_snapshots
 
 
@@ -21,7 +21,7 @@ async def refresh() -> int:
     city = os.getenv("TRACKED_CITY", "Toronto")
     searches = [item.strip() for item in os.getenv("TRACKED_SEARCHES", "").split(",") if item.strip()]
     captured = 0
-    for provider in (TicketmasterProvider(), SeatGeekProvider()):
+    for provider in (TicketmasterProvider(), ShowpassProvider(), SeatGeekProvider()):
         calls = [provider.discover(city, segment) for segment in (None, "Music", "Sports", "Arts & Theatre")]
         calls += [provider.search(query, city) for query in searches]
         for call in calls:

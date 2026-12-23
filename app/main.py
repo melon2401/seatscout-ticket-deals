@@ -20,7 +20,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from .http import ProviderError
 from .limits import RateLimiter, client_id
 from .normalization import group_comparisons
-from .providers import SeatGeekProvider, TicketmasterProvider, provider_statuses
+from .providers import SeatGeekProvider, ShowpassProvider, TicketmasterProvider, provider_statuses
 from .storage import get_price_history, init_db, save_event_snapshots
 
 logger = logging.getLogger("seatscout.providers")
@@ -28,7 +28,7 @@ logger = logging.getLogger("seatscout.providers")
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
 
-app = FastAPI(title="SeatScout", version="0.4.0")
+app = FastAPI(title="SeatScout", version="0.5.0")
 allowed_origins = [origin.strip() for origin in os.getenv("ALLOWED_ORIGINS", "http://127.0.0.1:8000").split(",") if origin.strip()]
 app.add_middleware(CORSMiddleware, allow_origins=allowed_origins, allow_methods=["GET"], allow_headers=["*"])
 app.add_middleware(GZipMiddleware, minimum_size=800)
@@ -128,8 +128,7 @@ async def health():
 
 
 async def _ask(provider, call) -> tuple[list[dict], dict]:
-    configured = bool(getattr(provider, "api_key", None) or getattr(provider, "client_id", None))
-    if not configured:
+    if not provider.configured:
         return [], {"name": provider.name, "status": "not_configured", "count": 0}
     try:
         found = await call(provider)
@@ -145,7 +144,7 @@ async def _ask(provider, call) -> tuple[list[dict], dict]:
 
 async def _gather(call) -> tuple[list[dict], list[dict]]:
     """Ask every provider at the same time. Returns (events, source statuses)."""
-    answers = await asyncio.gather(*(_ask(provider, call) for provider in (TicketmasterProvider(), SeatGeekProvider())))
+    answers = await asyncio.gather(*(_ask(provider, call) for provider in (TicketmasterProvider(), ShowpassProvider(), SeatGeekProvider())))
     return [event for found, _ in answers for event in found], [status for _, status in answers]
 
 

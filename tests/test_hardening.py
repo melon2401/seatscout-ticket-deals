@@ -1,6 +1,7 @@
 import tests.test_app  # noqa: F401  Sets the throwaway database and blank keys before the app loads.
 
 import asyncio
+import httpx
 import os
 import unittest
 from unittest.mock import AsyncMock, patch
@@ -10,7 +11,8 @@ from fastapi.testclient import TestClient
 from app import main, providers
 from app.http import ProviderError
 from app.limits import DailyBudget, RateLimiter
-from app.providers import SeatGeekProvider, TicketmasterProvider
+from app.normalization import group_comparisons
+from app.providers import SeatGeekProvider, ShowpassProvider, TicketmasterProvider
 from app.storage import get_price_history, save_event_snapshots
 
 EVENT = {"slug": "H1", "provider_event_id": "H1", "artist": "Test Show", "city": "Toronto", "date": "2027-02-01", "local_time": "20:00",
@@ -85,6 +87,36 @@ class HardeningTests(unittest.TestCase):
         self.assertIsNone(TicketmasterProvider._parse({"_embedded": {"events": [event]}})[0]["low"])
         kept = providers.upcoming([{"date": "2020-01-01"}, {"date": "2999-01-01"}, {"date": ""}])
         self.assertEqual([item["date"] for item in kept], ["2999-01-01", ""])
+
+    def test_showpass_totals_times_and_filters(self):
+        def quote(total):
+            return {"psp_web": {"2": {"total_price": total}}}
+        show = {"item_id": 7, "type": "event", "name": " Jazz Room ", "starts_on": "2999-02-02T01:00:00Z", "timezone": "Canada/Eastern", "status": "sp_event_active",
+                "categories": ["music"], "venue": {"currency": "CAD"}, "location": {"city": "Toronto", "name": "Lula Lounge"}, "frontend_details_url": "https://www.showpass.com/jazz/",
+                "sub_items": [{"price": "40.00", "fees_pricing_info": quote("47.20")}, {"price": "0.00"}, {"price": None}, {"price": "80.00", "fees_pricing_info": quote("91.00")}]}
+        seen = []
+
+        def respond(request):
+            seen.append(dict(request.url.params))
+            return httpx.Response(200, json={"next": None, "results": [show, {**show, "type": "membership"}, {**show, "starts_on": None}]})
+
+        with patch.dict(os.environ, {"SHOWPASS_ENABLED": "1"}):
+            provider = ShowpassProvider(httpx.MockTransport(respond))
+            found = asyncio.run(provider.discover("Toronto", "Music"))
+            self.assertEqual(asyncio.run(provider.discover("Atlantis")), [])
+        self.assertEqual(len(found), 1)
+        event = found[0]
+        self.assertEqual((event["artist"], event["date"], event["local_time"]), ("Jazz Room", "2999-02-01", "20:00"))
+        self.assertEqual((event["low"], event["high"], event["currency"], event["fees_included"]), (47.2, 91.0, "CAD", "included"))
+        self.assertEqual(len(seen), 1)
+        self.assertEqual(seen[0]["categories"], "music")
+
+    def test_three_sellers_group_and_results_are_sorted(self):
+        sellers = [{**EVENT, "slug": name, "source": name, "low": low} for name, low in (("Ticketmaster", 50), ("Showpass", 45), ("SeatGeek", 70))]
+        early = {**EVENT, "slug": "early", "artist": "Something else", "date": "2027-01-01"}
+        result = group_comparisons([*sellers, early])
+        self.assertEqual([len(item["sources"]) for item in result], [1, 3])
+        self.assertEqual(result[1]["market"]["lowest_published"], 45)
 
     def test_simultaneous_searches_share_one_request(self):
         calls = 0

@@ -24,10 +24,13 @@ A ticket price comparison site (Toronto edition) with a vintage box-office desig
 ## Decisions and constraints
 
 - Never commit secrets. `.env` is gitignored. Production values live in Render and GitHub secrets.
-- Never show estimated, demo or placeholder prices. `price_type` is `live_official` (Ticketmaster) or `live_resale` (SeatGeek). Ticketmaster sends 0 as a placeholder; it is not a price.
+- Never show estimated, demo or placeholder prices. `price_type` is `live_official` (Ticketmaster, Showpass) or `live_resale` (SeatGeek). Ticketmaster sends 0 as a placeholder; it is not a price.
 - Design: wine, cream and gold only, ticket-shaped buttons, Antonio/Bevan/Share Tech Mono. The owner rejected pill buttons, Fraunces, extra colours and anything that hangs from or follows the cursor.
 - `static/motion.js` is decoration only. The site must work without it, with reduced motion and on touch screens.
 - The Content Security Policy in `app/main.py` blocks inline scripts. Pass data through `data-` attributes.
+- Only use official or documented public APIs. No scraping. District by Zomato (India) bans copying and displaying its listings in its terms, checked 2026-12-24.
+- Showpass needs no key. Its prices are totals with fees and tax; it filters by coordinates, so a new city needs an entry in `ShowpassProvider.places`. `SHOWPASS_ENABLED=0` turns it off.
+- Safari ignores `position` on table rows. Check pointer changes in Safari as well as Chrome.
 - Stay on free tiers. Ticketmaster's free quota is 5,000 requests a day.
 - `app/storage.py` loads `.env` itself, and real environment variables take precedence. `postgresql://` URLs are rewritten to the psycopg driver.
 - Tests use a throwaway SQLite file and blank API keys, set at the top of `tests/test_app.py`.
@@ -37,7 +40,7 @@ A ticket price comparison site (Toronto edition) with a vintage box-office desig
 
 ## Open work (as of 2026-12-24)
 
-1. SeatGeek approval: add `SEATGEEK_CLIENT_ID` in Render and GitHub secrets. Without it there is only one seller to compare.
+1. SeatGeek approval: add `SEATGEEK_CLIENT_ID` in Render and GitHub secrets. It would add resale prices next to Ticketmaster and Showpass.
 2. Render's free plan sleeps after 15 quiet minutes, so the first load can take up to a minute.
 3. No custom domain yet. Set `SITE_URL` in Render when there is one.
 
