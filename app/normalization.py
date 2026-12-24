@@ -24,9 +24,16 @@ def canonical_event_key(event: dict) -> str:
 def _same_performance(left: dict, right: dict) -> bool:
     if left.get("source") == right.get("source"):
         return False
-    for field in ("city", "venue", "date", "local_time"):
+    for field in ("city", "date", "local_time"):
         if not normalized_text(left.get(field)) or normalized_text(left.get(field)) != normalized_text(right.get(field)):
             return False
+    left_venue, right_venue = normalized_text(left.get("venue")), normalized_text(right.get("venue"))
+    if not left_venue or not right_venue:
+        return False
+    # Venue-listed shows are typed by hand, so "Hugh's Room Live" may stand for "Hugh's Room".
+    by_hand = "listed" in (left.get("price_type"), right.get("price_type"))
+    if left_venue != right_venue and not (by_hand and (left_venue.startswith(right_venue + " ") or right_venue.startswith(left_venue + " "))):
+        return False
     left_title = normalized_text(left.get("artist"))
     right_title = normalized_text(right.get("artist"))
     return bool(left_title and right_title and SequenceMatcher(None, left_title, right_title).ratio() >= 0.82)
@@ -51,9 +58,11 @@ def group_comparisons(events: list[dict]) -> list[dict]:
 
     comparisons = []
     for group in groups:
-        first = min(group, key=lambda event: (event.get("source") != "Ticketmaster", event.get("slug", "")))
+        first = min(group, key=lambda event: (event.get("price_type") == "listed", event.get("source") != "Ticketmaster", event.get("slug", "")))
         currencies = {event.get("currency") for event in group if event.get("currency")}
         priced = [event for event in group if event.get("low") is not None]
+        # A price the venue typed in earlier must not beat a live one.
+        priced = [event for event in priced if event.get("price_type") != "listed"] or priced
         same_currency = len(currencies) == 1 and all(event.get("currency") in currencies for event in priced)
         sources = [{
             "provider": event.get("source"),
@@ -66,7 +75,7 @@ def group_comparisons(events: list[dict]) -> list[dict]:
             "listing_count": event.get("listing_count"),
             "currency": event.get("currency"),
             "fees_included": event.get("fees_included", "unknown"),
-        } for event in sorted(group, key=lambda item: (item.get("low") is None, item.get("low") or 0))]
+        } for event in sorted(group, key=lambda item: (item.get("low") is None, item.get("price_type") == "listed", item.get("low") or 0))]
         comparisons.append({
             "event_key": canonical_event_key(first) if len(group) > 1 else first.get("slug"),
             "title": first.get("artist"),

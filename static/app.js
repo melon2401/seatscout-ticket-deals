@@ -36,7 +36,7 @@ function niceDate(iso, time) {
 function ago(iso) { if (!iso) return ""; const s = Math.max(0, (Date.now() - new Date(iso)) / 1000); return s < 60 ? "just now" : s < 3600 ? Math.round(s / 60) + " min ago" : Math.round(s / 3600) + " h ago"; }
 const STATUS = { onsale: "On sale", offsale: "Off sale", cancelled: "Cancelled", postponed: "Postponed", rescheduled: "Rescheduled", soldout: "Sold out" };
 const CLOSED = new Set(["cancelled", "postponed", "offsale", "soldout"]);
-const SOURCE_TYPE = { live_official: "Official", live_resale: "Resale" };
+const SOURCE_TYPE = { live_official: "Official", live_resale: "Resale", listed: "Venue listed" };
 
 // Cheapest real price for an event. Prefers a same-currency comparison from the API.
 function headline(ev) {
@@ -65,7 +65,7 @@ function skeleton() {
 function statusLine(data) {
   const sources = data.sources || [], n = state.events.length, priced = state.events.filter(hasPrice).length, out = [];
   if (n) {
-    const from = sources.filter((s) => s.status === "live").map((s) => s.name).join(" and ");
+    const from = sources.filter((s) => s.status === "live").map((s) => s.name).join(", ").replace(/, ([^,]*)$/, " and $1");
     out.push(`${n} event${n === 1 ? "" : "s"}${from ? " from " + from : ""}, checked ${ago(data.fetched_at)}.`);
     out.push(priced ? `${priced} ${priced === 1 ? "has" : "have"} a published price.` : "No seller has published a price for these yet.");
   }
@@ -102,7 +102,7 @@ function inCategory(ev) {
 
 function priceCell(ev) {
   const h = headline(ev);
-  if (h) return `<strong>from ${esc(money(h.amount, h.currency))}</strong>`;
+  if (h) return `<strong>${ev.sources.some((s) => s.provider === h.provider && s.price_type === "listed") ? "listed " : ""}from ${esc(money(h.amount, h.currency))}</strong>`;
   return hasPrice(ev) ? "Prices at two sellers" : "No price published";
 }
 // "On sale" is the normal case, so only the exceptions are flagged.
@@ -136,8 +136,11 @@ function renderRail(deal = true) {
     return;
   }
   // Shows you can still get into come first. Closed ones stay at the end of the list, tagged.
-  const open = list.filter((ev) => !CLOSED.has(ev.status)), top = open.slice(0, STUBS);
-  const later = [...open.slice(STUBS), ...list.filter((ev) => CLOSED.has(ev.status))], rows = later.slice(0, state.rows), hidden = later.length - rows.length;
+  const open = list.filter((ev) => !CLOSED.has(ev.status));
+  // The big tickets are built around a photo, so the soonest shows that have one get them.
+  const soon = open.slice(0, 20), pick = new Set([...soon.filter((ev) => safeUrl(ev.image)), ...soon.filter((ev) => !safeUrl(ev.image))].slice(0, STUBS));
+  const top = open.filter((ev) => pick.has(ev));
+  const later = [...open.filter((ev) => !pick.has(ev)), ...list.filter((ev) => CLOSED.has(ev.status))], rows = later.slice(0, state.rows), hidden = later.length - rows.length;
   rail.innerHTML = `<ul class="rail${deal ? " deal" : ""}">${top.map(stubHTML).join("")}</ul>` + (later.length
     ? `<table class="programme${later.some(hasPrice) ? "" : " unpriced"}"><thead><tr><th class="c-when" scope="col">When</th><th scope="col">More events</th><th class="c-venue" scope="col">Venue</th><th class="c-price" scope="col">Lowest price</th><th scope="col"><span class="sr">Save</span></th></tr></thead><tbody>${rows.map(rowHTML).join("")}</tbody></table>${hidden ? `<button type="button" class="text-button more" data-action="more">Show ${Math.min(MORE, hidden)} more of ${hidden}</button>` : ""}` : "");
 }
@@ -178,7 +181,7 @@ async function load() {
 }
 
 function ticketHTML(ev, s, h) {
-  const priced = s.published_minimum != null, best = priced && h && s.provider === h.provider && ev.sources.filter((x) => x.published_minimum != null).length > 1;
+  const priced = s.published_minimum != null, listed = s.price_type === "listed", best = priced && !listed && h && s.provider === h.provider && ev.sources.filter((x) => x.published_minimum != null && x.price_type !== "listed").length > 1;
   const facts = [];
   if (priced) {
     if (s.published_maximum != null && s.published_maximum !== s.published_minimum) facts.push(["Highest", money(s.published_maximum, s.currency)]);
@@ -190,10 +193,10 @@ function ticketHTML(ev, s, h) {
   facts.push(["Fees and tax", allIn ? "Included" : "Not stated"]);
   if (priced && !s.currency) facts.push(["Currency", "Not stated"]);
   return `<article class="ticket"><div class="ticket-serial" aria-hidden="true">${esc(ev.date ? new Date(ev.date + "T12:00:00").toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "Date TBA")}</div>
-    <div class="ticket-main"><div class="ticket-seller"><h4>${esc(s.provider)}</h4>${SOURCE_TYPE[s.price_type] ? `<span class="stamp">${SOURCE_TYPE[s.price_type]}</span>` : ""}${best ? '<span class="stamp lowest">Lowest</span>' : ""}</div>
+    <div class="ticket-main"><div class="ticket-seller"><h4>${listed ? "Venue box office" : esc(s.provider)}</h4>${SOURCE_TYPE[s.price_type] ? `<span class="stamp">${SOURCE_TYPE[s.price_type]}</span>` : ""}${best ? '<span class="stamp lowest">Lowest</span>' : ""}</div>
     <dl class="ticket-facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl></div>
-    <div class="ticket-stub">${priced ? `<span>${allIn ? "Lowest total" : "Lowest published"}</span><strong>${esc(money(s.published_minimum, s.currency))}</strong>` : "<span>This seller hasn’t published a price</span>"}
-    ${safeUrl(s.url) ? `<a class="tix solid" href="${esc(s.url)}" target="_blank" rel="noopener" aria-label="See tickets on ${esc(s.provider)}, opens in a new tab">See tickets</a>` : ""}</div></article>`;
+    <div class="ticket-stub">${priced ? `<span>${allIn ? "Lowest total" : listed ? "Listed from" : "Lowest published"}</span><strong>${esc(money(s.published_minimum, s.currency))}</strong>` : "<span>This seller hasn’t published a price</span>"}
+    ${safeUrl(s.url) ? `<a class="tix solid" href="${esc(s.url)}" target="_blank" rel="noopener" aria-label="See tickets ${listed ? "from the venue" : `on ${esc(s.provider)}`}, opens in a new tab">See tickets</a>` : ""}</div></article>`;
 }
 
 // Resale sites that don't share prices with SeatScout. Plain links to their own search pages.
@@ -227,7 +230,7 @@ function openEvent(ev, scroll = true) {
   $("#marketMedia").hidden = !ev.image && !ev.seatmap;
   $(".detail-layout").classList.toggle("plain", !ev.image && !ev.seatmap);
 
-  $("#pricesFetched").textContent = state.fetchedAt ? `Checked ${ago(state.fetchedAt)}` : "";
+  $("#pricesFetched").textContent = state.fetchedAt && ev.sources.some((s) => s.price_type !== "listed") ? `Checked ${ago(state.fetchedAt)}` : "";
   const h = headline(ev);
   $("#marketSources").innerHTML = ev.sources.map((s) => ticketHTML(ev, s, h)).join("");
   const only = ev.sources.length === 1 ? ev.sources[0].provider : null;
@@ -237,6 +240,10 @@ function openEvent(ev, scroll = true) {
       : `Prices are the lowest published by each seller when SeatScout checked. ${ev.sources.some((s) => s.fees_included === "included") ? "Some include fees and tax and some don’t say, so compare the final totals at checkout." : "The seller doesn’t say whether fees and taxes are included, so the total can change at checkout."}`
     : only && only !== "Ticketmaster" ? "SeatScout won’t guess a price; follow the link to see current prices on the seller’s site."
     : "Ticketmaster often doesn’t share prices through its public API. SeatScout won’t guess; follow the link to see current prices on the seller’s site.";
+  if (ev.sources.some((s) => s.price_type === "listed")) {
+    const note = "The venue gave this price to the City of Toronto’s event calendar. It isn’t live, so check the current price before you buy.";
+    $("#pricesNote").textContent = only ? note : `${$("#pricesNote").textContent} ${note.replace("this price", "the “Venue listed” price")}`;
+  }
   renderResale(ev);
   loadHistory(ev);
   // Mark the open event in place, so the list keeps its scroll position and keyboard focus.
@@ -250,6 +257,7 @@ let chartData = null;
 function historyNote(title, body = "") { chartData = null; $("#historyChart").hidden = true; $("#historyState").hidden = false; $("#historyState").innerHTML = `<strong>${esc(title)}</strong><span>${esc(body)}</span>`; }
 
 async function loadHistory(ev) {
+  if (ev.sources.every((s) => s.price_type === "listed")) return historyNote("No live price to track.", "SeatScout only charts live prices from sellers, and this one was listed by the venue.");
   historyNote("Checking recorded prices…");
   let snaps = [];
   try {

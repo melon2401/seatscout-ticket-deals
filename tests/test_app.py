@@ -12,6 +12,7 @@ os.environ["DATABASE_URL"] = f"sqlite:///{_TEST_DB}"
 os.environ["TICKETMASTER_API_KEY"] = ""
 os.environ["SEATGEEK_CLIENT_ID"] = ""
 os.environ["SHOWPASS_ENABLED"] = "0"
+os.environ["CITY_LISTINGS_ENABLED"] = "0"
 
 from fastapi.testclient import TestClient
 

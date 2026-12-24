@@ -17,6 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from .city import CityOfTorontoProvider
 from .http import ProviderError
 from .limits import RateLimiter, client_id
 from .normalization import group_comparisons
@@ -28,7 +29,7 @@ logger = logging.getLogger("seatscout.providers")
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
 
-app = FastAPI(title="SeatScout", version="0.5.1")
+app = FastAPI(title="SeatScout", version="0.6.0")
 allowed_origins = [origin.strip() for origin in os.getenv("ALLOWED_ORIGINS", "http://127.0.0.1:8000").split(",") if origin.strip()]
 app.add_middleware(CORSMiddleware, allow_origins=allowed_origins, allow_methods=["GET"], allow_headers=["*"])
 app.add_middleware(GZipMiddleware, minimum_size=800)
@@ -142,9 +143,12 @@ async def _ask(provider, call) -> tuple[list[dict], dict]:
         return [], {"name": provider.name, "status": "error", "reason": "unexpected", "count": 0}
 
 
-async def _gather(call) -> tuple[list[dict], list[dict]]:
+async def _gather(call, city: str | None) -> tuple[list[dict], list[dict]]:
     """Ask every provider at the same time. Returns (events, source statuses)."""
-    answers = await asyncio.gather(*(_ask(provider, call) for provider in (TicketmasterProvider(), ShowpassProvider(), SeatGeekProvider())))
+    providers = [TicketmasterProvider(), ShowpassProvider(), SeatGeekProvider()]
+    if CityOfTorontoProvider.covers(city):
+        providers.insert(2, CityOfTorontoProvider())
+    answers = await asyncio.gather(*(_ask(provider, call) for provider in providers))
     return [event for found, _ in answers for event in found], [status for _, status in answers]
 
 
@@ -170,14 +174,14 @@ async def search(q: str = Query("", max_length=120), city: str | None = Query(No
     query = q.strip()
     if not query:
         return {"mode": "no_results", "events": [], "sources": []}
-    events, sources = await _gather(lambda provider: provider.search(query, city))
+    events, sources = await _gather(lambda provider: provider.search(query, city), city)
     return await _respond(events, sources)
 
 
 @app.get("/api/discover")
 async def discover(city: str = Query("Toronto", max_length=80), category: str = Query("All", max_length=40)):
     segment = SEGMENTS.get(category)
-    events, sources = await _gather(lambda provider: provider.discover(city, segment))
+    events, sources = await _gather(lambda provider: provider.discover(city, segment), city)
     return await _respond(events, sources)
 
 

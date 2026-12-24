@@ -49,7 +49,7 @@ Copy `.env.example` to `.env` and add `TICKETMASTER_API_KEY` and, optionally, `S
 .venv/bin/python -m unittest -v tests.test_app tests.test_providers tests.test_hardening
 ```
 
-Live results are normalized as `live_official` (Ticketmaster and Showpass) or `live_resale` (SeatGeek). `GET /api/discover?city=Toronto&category=Music` lists upcoming events. Searches with live prices are saved to the configured database. `GET /api/history/{event_key}` returns stored observations for price-history charts.
+Live results are normalized as `live_official` (Ticketmaster and Showpass) or `live_resale` (SeatGeek). Shows from the City of Toronto’s open event calendar are `listed`: the price came from the venue, not a live feed. `GET /api/discover?city=Toronto&category=Music` lists upcoming events. Searches with live prices are saved to the configured database. `GET /api/history/{event_key}` returns stored observations for price-history charts.
 
 ## Price snapshots
 
